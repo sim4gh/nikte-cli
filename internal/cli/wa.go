@@ -285,17 +285,17 @@ func runWaSend(cmd *cobra.Command, args []string) error {
 	if client.Store.ID == nil {
 		return notLinkedError(profile)
 	}
+	defer client.Disconnect()
 
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
 	s.Suffix = " Connecting to WhatsApp..."
 	s.Start()
 
-	err = client.Connect()
+	err = connectWhatsApp(client, waConnectionTimeout)
 	if err != nil {
 		s.Stop()
-		return fmt.Errorf("failed to connect: %w", err)
+		return err
 	}
-	defer client.Disconnect()
 
 	s.Stop()
 
@@ -586,6 +586,7 @@ func runWaLs(cmd *cobra.Command, args []string) error {
 	if client.Store.ID == nil {
 		return notLinkedError(profile)
 	}
+	defer client.Disconnect()
 
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
 	s.Suffix = " Connecting and syncing messages..."
@@ -655,12 +656,11 @@ func runWaLs(cmd *cobra.Command, args []string) error {
 		}
 	})
 
-	err = client.Connect()
+	err = connectWhatsApp(client, waConnectionTimeout)
 	if err != nil {
 		s.Stop()
-		return fmt.Errorf("failed to connect: %w", err)
+		return err
 	}
-	defer client.Disconnect()
 
 	// Wait for OfflineSyncCompleted or timeout
 	select {
@@ -896,7 +896,7 @@ func runWaStatus(cmd *cobra.Command, args []string) error {
 
 	// No explicit -p: fast, local-only overview of all profiles (no network).
 	if !cmd.Flags().Changed("profile") {
-		fmt.Println("WhatsApp profiles:")
+		fmt.Println("WhatsApp profiles (local sessions):")
 		for p := 1; p <= 4; p++ {
 			linked, id, _ := whatsapp.ProfileStatus(p)
 			fmt.Println(formatProfileLine(p, linked, id))
@@ -921,8 +921,9 @@ func runWaStatus(cmd *cobra.Command, args []string) error {
 		fmt.Printf("Run \"nk wa link -p %s\" to connect this account.\n", profileLabel(profile))
 		return nil
 	}
+	defer client.Disconnect()
 
-	fmt.Printf("WhatsApp profile %s: Linked\n", profileLabel(profile))
+	fmt.Printf("WhatsApp profile %s: Local session found\n", profileLabel(profile))
 	fmt.Printf("  Device: %s\n", client.Store.ID.String())
 
 	// Try a quick connect to verify session is still valid
@@ -930,15 +931,13 @@ func runWaStatus(cmd *cobra.Command, args []string) error {
 	s.Suffix = " Verifying connection..."
 	s.Start()
 
-	err = client.Connect()
+	err = connectWhatsApp(client, waConnectionTimeout)
 	s.Stop()
 
 	if err != nil {
-		fmt.Println("  Status: Session expired (re-link with \"nk wa link\")")
-	} else {
-		fmt.Println("  Status: Connected")
-		client.Disconnect()
+		return fmt.Errorf("WhatsApp profile %s failed live verification: %w", profileLabel(profile), err)
 	}
+	fmt.Println("  Status: Authenticated and connected")
 
 	return nil
 }
