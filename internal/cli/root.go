@@ -41,6 +41,7 @@ func init() {
 	addGetCommand()
 	addListCommand()
 	addDeleteCommand()
+	addUpdateCommand()
 	addExtendCommand()
 	addShareCommand()
 	addRecCommand()
@@ -105,6 +106,7 @@ Commands:
     ├ --max-views <n>         Burn-after-read: delete link after N views
     └ p <id>                  Quick public share shortcut
   trustyou                    Create a link for browser file uploads
+  u, update <id> <file>       Replace item content (same ID and share URL)
   wa                          WhatsApp messaging commands
     ├ link                    Link WhatsApp (scan QR code)
     ├ send <number> [msg]     Send a WhatsApp message
