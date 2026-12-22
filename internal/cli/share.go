@@ -28,7 +28,7 @@ var (
 const defaultShareExpiryDays = 1
 
 // shareListLimit is the most shares the backend returns in one response.
-const shareListLimit = 100
+const shareListLimit = 1000
 
 func addShareCommand() {
 	shareCmd := &cobra.Command{
@@ -329,6 +329,7 @@ func runShareList(cmd *cobra.Command, args []string) error {
 			MaxViews  *int   `json:"maxViews"`
 			ExpiresAt int64  `json:"expiresAt"`
 		} `json:"shares"`
+		Total int `json:"total"`
 	}
 	if err := resp.Unmarshal(&result); err != nil {
 		return err
@@ -362,8 +363,8 @@ func runShareList(cmd *cobra.Command, args []string) error {
 	}
 	table.Render()
 
-	if len(result.Shares) >= shareListLimit {
-		fmt.Printf("\nShowing %d shares. There may be more: the server returns at most %d.\n", len(result.Shares), shareListLimit)
+	if result.Total > len(result.Shares) {
+		fmt.Printf("\nShowing the newest %d of %d shares\n", len(result.Shares), result.Total)
 		return nil
 	}
 	fmt.Printf("\nTotal: %d shares\n", len(result.Shares))

@@ -8,7 +8,7 @@ import (
 )
 
 // Version is set at build time
-var Version = "0.8.2"
+var Version = "0.10.0"
 
 // rootCmd represents the base command
 var rootCmd = &cobra.Command{
