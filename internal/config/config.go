@@ -17,6 +17,7 @@ type Config struct {
 	LoggedInAt   string `json:"logged_in_at,omitempty"`
 	DefaultTTL   string `json:"default_ttl,omitempty"`
 	Quiet        bool   `json:"quiet,omitempty"`
+	Lang         string `json:"lang,omitempty"`
 }
 
 var (
@@ -27,7 +28,7 @@ var (
 )
 
 // AllowedKeys are keys that users can modify
-var AllowedKeys = []string{"baseurl", "default_ttl", "quiet"}
+var AllowedKeys = []string{"baseurl", "default_ttl", "quiet", "lang"}
 
 // ProtectedKeys are read-only keys
 var ProtectedKeys = []string{"id_token", "access_token", "refresh_token", "logged_in_at"}
@@ -136,6 +137,8 @@ func Set(key, value string) error {
 		instance.DefaultTTL = value
 	case "quiet":
 		instance.Quiet = value == "true"
+	case "lang":
+		instance.Lang = value
 	default:
 		return errors.New("unknown config key: " + key)
 	}

@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/mdp/qrterminal/v3"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 )
 
 // printQR renders a compact half-block QR code for the given URL to stdout,
@@ -14,6 +15,6 @@ func printQR(url string) {
 	if url == "" {
 		return
 	}
-	fmt.Println("\nScan to open:")
+	fmt.Println(i18n.T("\nScan to open:"))
 	qrterminal.GenerateHalfBlock(url, qrterminal.L, os.Stdout)
 }

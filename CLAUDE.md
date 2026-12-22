@@ -288,6 +288,15 @@ shorts are sent as a message; file shorts, screenshots, and Pro files are
 downloaded (`downloadBytes`) and sent as media via `buildWaMedia`. Extra args
 become the caption (media only).
 
+### Languages (`internal/i18n`)
+
+Every text for people goes through `i18n.T("English text")`, with its Spanish version in
+`internal/i18n/catalog_es.go` (same formatting verbs, same order); long help texts use
+`i18n.L(english, spanish)`. Spanish is Mexican, formal ("usted") and plain. Tests fail on a missing
+or unused entry. Output that is not read on a terminal stays in English because scripts parse it;
+never compare against a translated text, use a sentinel error. Not translated yet: `wa`, `rec`,
+`link`, `sc` and `ls -i`.
+
 ## Adding New Commands
 
 1. Create command file in `internal/cli/`:

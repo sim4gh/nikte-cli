@@ -11,6 +11,7 @@ import (
 
 	"github.com/sim4gh/nikte-cli/internal/auth"
 	"github.com/sim4gh/nikte-cli/internal/config"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 )
 
 // Response represents an API response
@@ -59,21 +60,21 @@ func Request(path string, opts *RequestOptions) (*Response, error) {
 	if cfg != nil && cfg.BaseURL != "" {
 		baseURL = cfg.BaseURL
 	} else if requireAuth {
-		return nil, errors.New("not configured. Please run \"nk auth login\" first")
+		return nil, errors.New(i18n.T("not configured. Please run \"nk auth login\" first"))
 	}
 
 	// Get valid token if auth is required
 	var idToken string
 	if requireAuth {
 		if cfg == nil || cfg.IDToken == "" {
-			return nil, errors.New("not authenticated. Please run \"nk auth login\" first")
+			return nil, errors.New(i18n.T("not authenticated. Please run \"nk auth login\" first"))
 		}
 
 		// Check if token needs refresh
 		if auth.IsTokenExpired(cfg.IDToken) {
 			tokens, err := auth.RefreshTokens()
 			if err != nil {
-				return nil, fmt.Errorf("authentication expired: %w", err)
+				return nil, fmt.Errorf(i18n.T("authentication expired: %w"), err)
 			}
 			idToken = tokens.IDToken
 		} else {
@@ -89,7 +90,7 @@ func Request(path string, opts *RequestOptions) (*Response, error) {
 	if opts.Body != nil {
 		bodyBytes, err := json.Marshal(opts.Body)
 		if err != nil {
-			return nil, fmt.Errorf("failed to marshal request body: %w", err)
+			return nil, fmt.Errorf(i18n.T("failed to marshal request body: %w"), err)
 		}
 		bodyReader = bytes.NewReader(bodyBytes)
 	}
@@ -97,7 +98,7 @@ func Request(path string, opts *RequestOptions) (*Response, error) {
 	// Create request
 	req, err := http.NewRequest(method, url, bodyReader)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
+		return nil, fmt.Errorf(i18n.T("failed to create request: %w"), err)
 	}
 
 	// Set default headers
@@ -117,7 +118,7 @@ func Request(path string, opts *RequestOptions) (*Response, error) {
 	resp, err := DefaultClient.Do(req)
 	if err != nil {
 		if err.Error() == "connection refused" || err.Error() == "dial tcp" {
-			return nil, fmt.Errorf("unable to connect to API at %s", baseURL)
+			return nil, fmt.Errorf(i18n.T("unable to connect to API at %s"), baseURL)
 		}
 		return nil, err
 	}
@@ -126,7 +127,7 @@ func Request(path string, opts *RequestOptions) (*Response, error) {
 	// Read response body
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read response: %w", err)
+		return nil, fmt.Errorf(i18n.T("failed to read response: %w"), err)
 	}
 
 	return &Response{

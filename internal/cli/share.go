@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"github.com/briandowns/spinner"
 	"github.com/olekukonko/tablewriter"
 	"github.com/sim4gh/nikte-cli/internal/api"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"github.com/sim4gh/nikte-cli/internal/util"
 	"github.com/spf13/cobra"
 )
@@ -33,8 +35,8 @@ const shareListLimit = 1000
 func addShareCommand() {
 	shareCmd := &cobra.Command{
 		Use:   "sh <id>",
-		Short: "Share item (Pro only)",
-		Long: `Share item (Pro only)
+		Short: i18n.T("Share item (Pro only)"),
+		Long: i18n.L(`Share item (Pro only)
 
 Examples:
   nk sh <id>                  Create public share link
@@ -42,24 +44,32 @@ Examples:
     ├ --expires 7d             Share expires in 7 days
     └ --title "My Doc"         Share with title and description
 
-All shares use share.nikte.co/{id}`,
+All shares use share.nikte.co/{id}`, `Compartir un elemento con un enlace (sólo Pro)
+
+Ejemplos:
+  nk sh <id>                  Crear un enlace público
+    ├ --password x             Enlace con contraseña
+    ├ --expires 7d             El enlace vence en 7 días
+    └ --title "Mi documento"   Enlace con título y descripción
+
+Todos los enlaces usan share.nikte.co/{id}`),
 		Aliases: []string{"share"},
 		Args:    cobra.ExactArgs(1),
 		RunE:    runShare,
 	}
 
-	shareCmd.Flags().BoolVarP(&sharePublic, "public", "p", false, "Public share (default)")
-	shareCmd.Flags().StringVar(&sharePassword, "password", "", "Password-protected share")
-	shareCmd.Flags().StringVar(&shareExpires, "expires", "", "Share expiration (default: 24h, e.g., 7d)")
-	shareCmd.Flags().StringVar(&shareTitle, "title", "", "Share title for social previews")
-	shareCmd.Flags().StringVar(&shareDesc, "desc", "", "Share description for social previews")
-	shareCmd.Flags().BoolVar(&shareQR, "qr", false, "Print a scannable QR code of the share URL")
-	shareCmd.Flags().IntVar(&shareMaxViews, "max-views", 0, "Burn-after-read: delete the link after N views")
+	shareCmd.Flags().BoolVarP(&sharePublic, "public", "p", false, i18n.T("Public share (default)"))
+	shareCmd.Flags().StringVar(&sharePassword, "password", "", i18n.T("Password-protected share"))
+	shareCmd.Flags().StringVar(&shareExpires, "expires", "", i18n.T("Share expiration (default: 24h, e.g., 7d)"))
+	shareCmd.Flags().StringVar(&shareTitle, "title", "", i18n.T("Share title for social previews"))
+	shareCmd.Flags().StringVar(&shareDesc, "desc", "", i18n.T("Share description for social previews"))
+	shareCmd.Flags().BoolVar(&shareQR, "qr", false, i18n.T("Print a scannable QR code of the share URL"))
+	shareCmd.Flags().IntVar(&shareMaxViews, "max-views", 0, i18n.T("Burn-after-read: delete the link after N views"))
 
 	// nk sh ls — list your shares with view counts (analytics)
 	shareListCmd := &cobra.Command{
 		Use:     "ls",
-		Short:   "List your shares with view counts",
+		Short:   i18n.T("List your shares with view counts"),
 		Aliases: []string{"list"},
 		Args:    cobra.NoArgs,
 		RunE:    runShareList,
@@ -77,7 +87,7 @@ func runShare(cmd *cobra.Command, args []string) error {
 	}
 
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = " Creating share link..."
+	s.Suffix = i18n.T(" Creating share link...")
 	s.Start()
 
 	// Try to share as a file first
@@ -96,7 +106,7 @@ func runShare(cmd *cobra.Command, args []string) error {
 		// Copy share URL to clipboard
 		if result.data.ShareURL != "" {
 			if err := clipboard.WriteAll(result.data.ShareURL); err == nil {
-				fmt.Println("\n(Share URL copied to clipboard)")
+				fmt.Println(i18n.T("\n(Share URL copied to clipboard)"))
 			}
 		}
 		if shareQR {
@@ -108,19 +118,19 @@ func runShare(cmd *cobra.Command, args []string) error {
 	// Handle errors
 	switch result.reason {
 	case "pro_required":
-		return fmt.Errorf(`sharing requires a Pro subscription
+		return errors.New(i18n.T(`sharing requires a Pro subscription
 
 To share content:
   1. Upgrade to Pro for sharing capabilities
   2. Use "nk files add <path>" to upload files
-  3. Use "nk sh <id>" to create share links`)
+  3. Use "nk sh <id>" to create share links`))
 	case "not_found":
-		return fmt.Errorf("no shareable item found with ID %q. Sharing is available for Pro files and shorts", id)
+		return fmt.Errorf(i18n.T("no shareable item found with ID %q. Sharing is available for Pro files and shorts"), id)
 	default:
 		if result.message != "" {
 			return fmt.Errorf("%s", result.message)
 		}
-		return fmt.Errorf("failed to create share (unknown error)")
+		return errors.New(i18n.T("failed to create share (unknown error)"))
 	}
 }
 
@@ -167,12 +177,12 @@ func shareFile(id string) shareResult {
 		// For server errors (5xx), include status code for clarity
 		if resp.StatusCode >= 500 {
 			if msg == "" {
-				msg = fmt.Sprintf("server error (status %d)", resp.StatusCode)
+				msg = fmt.Sprintf(i18n.T("server error (status %d)"), resp.StatusCode)
 			} else {
-				msg = fmt.Sprintf("%s (server error %d)", msg, resp.StatusCode)
+				msg = fmt.Sprintf(i18n.T("%s (server error %d)"), msg, resp.StatusCode)
 			}
 		} else if msg == "" {
-			msg = fmt.Sprintf("status %d: %s", resp.StatusCode, string(resp.Body))
+			msg = fmt.Sprintf(i18n.T("status %d: %s"), resp.StatusCode, string(resp.Body))
 		}
 		return shareResult{success: false, reason: "error", message: msg}
 	}
@@ -212,12 +222,12 @@ func shareShort(id string) shareResult {
 		// For server errors (5xx), include status code for clarity
 		if resp.StatusCode >= 500 {
 			if msg == "" {
-				msg = fmt.Sprintf("server error (status %d)", resp.StatusCode)
+				msg = fmt.Sprintf(i18n.T("server error (status %d)"), resp.StatusCode)
 			} else {
-				msg = fmt.Sprintf("%s (server error %d)", msg, resp.StatusCode)
+				msg = fmt.Sprintf(i18n.T("%s (server error %d)"), msg, resp.StatusCode)
 			}
 		} else if msg == "" {
-			msg = fmt.Sprintf("status %d: %s", resp.StatusCode, string(resp.Body))
+			msg = fmt.Sprintf(i18n.T("status %d: %s"), resp.StatusCode, string(resp.Body))
 		}
 		return shareResult{success: false, reason: "error", message: msg}
 	}
@@ -273,7 +283,7 @@ func validateShareExpires(expires string) error {
 		return nil
 	}
 	if _, err := util.ParseTTL(expires); err != nil {
-		return fmt.Errorf("invalid --expires value %q. Use a format like 12h or 7d", expires)
+		return fmt.Errorf(i18n.T("invalid --expires value %q. Use a format like 12h or 7d"), expires)
 	}
 	return nil
 }
@@ -306,7 +316,7 @@ func parseExpiresToDays(expiresStr string) int {
 
 func runShareList(cmd *cobra.Command, args []string) error {
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = " Loading shares..."
+	s.Suffix = i18n.T(" Loading shares...")
 	s.Start()
 
 	resp, err := api.Get(fmt.Sprintf("/shares?limit=%d", shareListLimit))
@@ -315,7 +325,7 @@ func runShareList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("failed to list shares: %s", resp.GetString("message"))
+		return fmt.Errorf(i18n.T("failed to list shares: %s"), resp.GetString("message"))
 	}
 
 	var result struct {
@@ -336,12 +346,12 @@ func runShareList(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(result.Shares) == 0 {
-		fmt.Println("No shares.")
+		fmt.Println(i18n.T("No shares."))
 		return nil
 	}
 
 	table := tablewriter.NewWriter(os.Stdout)
-	table.SetHeader([]string{"Share ID", "Type", "Views", "Label", "Expires", "URL"})
+	table.SetHeader([]string{i18n.T("Share ID"), i18n.T("Type"), i18n.T("Views"), i18n.T("Label"), i18n.T("Expires"), "URL"})
 	table.SetBorder(true)
 	table.SetAutoWrapText(false)
 	table.SetAlignment(tablewriter.ALIGN_LEFT)
@@ -355,53 +365,64 @@ func runShareList(cmd *cobra.Command, args []string) error {
 		if label == "" {
 			label = sh.Filename
 		}
-		expiry := "never"
+		expiry := i18n.T("never")
 		if sh.ExpiresAt > 0 {
 			expiry = util.FormatExpiry(sh.ExpiresAt)
 		}
-		table.Append([]string{sh.ShareID, sh.Type, views, util.Truncate(label, 24), expiry, sh.ShareURL})
+		table.Append([]string{sh.ShareID, sharedType(sh.Type), views, util.Truncate(label, 24), expiry, sh.ShareURL})
 	}
 	table.Render()
 
 	if result.Total > len(result.Shares) {
-		fmt.Printf("\nShowing the newest %d of %d shares\n", len(result.Shares), result.Total)
+		fmt.Printf(i18n.T("\nShowing the newest %d of %d shares\n"), len(result.Shares), result.Total)
 		return nil
 	}
-	fmt.Printf("\nTotal: %d shares\n", len(result.Shares))
+	fmt.Printf(i18n.T("\nTotal: %d shares\n"), len(result.Shares))
 	return nil
 }
 
+// sharedType names what was shared; the server sends it in English.
+func sharedType(t string) string {
+	switch t {
+	case "text":
+		return i18n.T("text")
+	case "file":
+		return i18n.T("file")
+	}
+	return t
+}
+
 func displayShareSuccess(share shareData) {
-	fmt.Println("Share created!")
+	fmt.Println(i18n.T("Share created!"))
 	fmt.Println()
 
-	fmt.Printf("Share ID: %s\n", share.ShareID)
+	fmt.Printf(i18n.T("Share ID: %s\n"), share.ShareID)
 	if share.Title != "" {
-		fmt.Printf("Title: %s\n", share.Title)
+		fmt.Printf(i18n.T("Title: %s\n"), share.Title)
 	}
 	if share.Description != "" {
-		fmt.Printf("Description: %s\n", share.Description)
+		fmt.Printf(i18n.T("Description: %s\n"), share.Description)
 	}
 
-	shareType := "Public"
+	shareType := i18n.T("Public")
 	if !share.IsPublic {
-		shareType = "Password Protected"
+		shareType = i18n.T("Password Protected")
 	}
-	fmt.Printf("Type: %s\n", shareType)
+	fmt.Printf(i18n.T("Type: %s\n"), shareType)
 
 	if share.ExpiresAt > 0 {
-		fmt.Printf("Expires: %s\n", time.Unix(share.ExpiresAt, 0).Format("Jan 2, 2006 3:04 PM"))
+		fmt.Printf(i18n.T("Expires: %s\n"), i18n.DateTime(time.Unix(share.ExpiresAt, 0)))
 	}
 
 	if share.MaxViews != nil && *share.MaxViews > 0 {
-		noun := "views"
+		noun := i18n.T("views")
 		if *share.MaxViews == 1 {
-			noun = "view"
+			noun = i18n.T("view")
 		}
-		fmt.Printf("Burn after: %d %s\n", *share.MaxViews, noun)
+		fmt.Printf(i18n.T("Burn after: %d %s\n"), *share.MaxViews, noun)
 	}
 
 	fmt.Println()
-	fmt.Println("Share URL:")
+	fmt.Println(i18n.T("Share URL:"))
 	fmt.Println(share.ShareURL)
 }

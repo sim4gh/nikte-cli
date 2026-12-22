@@ -14,6 +14,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"golang.org/x/crypto/scrypt"
 )
 
@@ -40,7 +41,7 @@ var fileMagic = []byte("NKENCFL1")
 
 // ErrWrongPassphrase is returned when decryption fails authentication, which
 // almost always means a wrong passphrase (or corrupted/altered ciphertext).
-var ErrWrongPassphrase = errors.New("decryption failed: wrong passphrase or corrupted data")
+var ErrWrongPassphrase = errors.New(i18n.T("decryption failed: wrong passphrase or corrupted data"))
 
 func deriveKey(passphrase string, salt []byte) ([]byte, error) {
 	return scrypt.Key([]byte(passphrase), salt, scryptN, scryptR, scryptP, keyLen)
@@ -76,7 +77,7 @@ func encryptRaw(passphrase string, plaintext []byte) ([]byte, error) {
 // decryptRaw reverses encryptRaw.
 func decryptRaw(passphrase string, blob []byte) ([]byte, error) {
 	if len(blob) < saltLen+nonceLen {
-		return nil, errors.New("ciphertext too short")
+		return nil, errors.New(i18n.T("ciphertext too short"))
 	}
 	salt := blob[:saltLen]
 	nonce := blob[saltLen : saltLen+nonceLen]
@@ -123,11 +124,11 @@ func IsEncryptedText(s string) bool {
 // DecryptText reverses EncryptText.
 func DecryptText(passphrase, s string) (string, error) {
 	if !IsEncryptedText(s) {
-		return "", errors.New("content is not encrypted")
+		return "", errors.New(i18n.T("content is not encrypted"))
 	}
 	blob, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(s, textPrefix))
 	if err != nil {
-		return "", errors.New("malformed encrypted content")
+		return "", errors.New(i18n.T("malformed encrypted content"))
 	}
 	plaintext, err := decryptRaw(passphrase, blob)
 	if err != nil {
@@ -157,7 +158,7 @@ func IsEncryptedBytes(data []byte) bool {
 // DecryptBytes reverses EncryptBytes.
 func DecryptBytes(passphrase string, data []byte) ([]byte, error) {
 	if !IsEncryptedBytes(data) {
-		return nil, errors.New("data is not an encrypted nikte file")
+		return nil, errors.New(i18n.T("data is not an encrypted nikte file"))
 	}
 	return decryptRaw(passphrase, data[len(fileMagic):])
 }

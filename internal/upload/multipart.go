@@ -1,6 +1,7 @@
 package upload
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"mime"
@@ -8,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 )
 
 const (
@@ -139,7 +142,7 @@ func uploadPart(presignedURL string, src io.ReaderAt, start, size int64, partNum
 
 		if resp.StatusCode != 200 {
 			body, _ := io.ReadAll(resp.Body)
-			lastErr = fmt.Errorf("upload failed with status %d: %s", resp.StatusCode, string(body))
+			lastErr = fmt.Errorf(i18n.T("upload failed with status %d: %s"), resp.StatusCode, string(body))
 
 			if attempt < maxRetries-1 {
 				time.Sleep(time.Duration(retryDelayMS) * time.Millisecond * time.Duration(attempt+1))
@@ -150,14 +153,14 @@ func uploadPart(presignedURL string, src io.ReaderAt, start, size int64, partNum
 		// Get ETag from response headers
 		etag := resp.Header.Get("ETag")
 		if etag == "" {
-			lastErr = fmt.Errorf("no ETag in response headers")
+			lastErr = errors.New(i18n.T("no ETag in response headers"))
 			continue
 		}
 
 		return etag, nil
 	}
 
-	return "", fmt.Errorf("failed to upload part %d after %d attempts: %v", partNumber, maxRetries, lastErr)
+	return "", fmt.Errorf(i18n.T("failed to upload part %d after %d attempts: %v"), partNumber, maxRetries, lastErr)
 }
 
 func sortParts(parts []CompletedPart) {

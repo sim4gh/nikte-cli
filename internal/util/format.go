@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 )
 
 // FormatBytes converts bytes to human-readable string (e.g., "1.5 MB")
@@ -58,7 +60,7 @@ func CreateProgressBar(current, total int64, width int) string {
 // MaskToken masks a token for display, showing only first and last 4 chars
 func MaskToken(token string) string {
 	if token == "" {
-		return "(not set)"
+		return i18n.T("(not set)")
 	}
 	if len(token) <= 8 {
 		return "****"

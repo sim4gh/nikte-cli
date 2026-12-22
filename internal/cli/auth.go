@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -9,13 +10,14 @@ import (
 	"github.com/pkg/browser"
 	"github.com/sim4gh/nikte-cli/internal/auth"
 	"github.com/sim4gh/nikte-cli/internal/config"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"github.com/spf13/cobra"
 )
 
 func addAuthCommands() {
 	authCmd := &cobra.Command{
 		Use:   "auth",
-		Short: "Authentication commands",
+		Short: i18n.T("Authentication commands"),
 	}
 
 	authCmd.AddCommand(loginCmd)
@@ -28,25 +30,25 @@ func addAuthCommands() {
 
 var loginCmd = &cobra.Command{
 	Use:   "login",
-	Short: "Login using device flow authentication",
+	Short: i18n.T("Login using device flow authentication"),
 	RunE:  runLogin,
 }
 
 var logoutCmd = &cobra.Command{
 	Use:   "logout",
-	Short: "Clear stored credentials and logout",
+	Short: i18n.T("Clear stored credentials and logout"),
 	RunE:  runLogout,
 }
 
 var whoamiCmd = &cobra.Command{
 	Use:   "whoami",
-	Short: "Show current user information",
+	Short: i18n.T("Show current user information"),
 	RunE:  runWhoami,
 }
 
 var statusCmd = &cobra.Command{
 	Use:   "status",
-	Short: "Check authentication health (live connectivity + token validity)",
+	Short: i18n.T("Check authentication health (live connectivity + token validity)"),
 	RunE:  runStatus,
 }
 
@@ -54,20 +56,20 @@ func runLogin(cmd *cobra.Command, args []string) error {
 	// Initialize device authorization
 	deviceAuth, err := auth.InitiateDeviceAuth()
 	if err != nil {
-		return fmt.Errorf("failed to initiate device authorization: %w", err)
+		return fmt.Errorf(i18n.T("failed to initiate device authorization: %w"), err)
 	}
 
 	// Display verification URL and user code
-	fmt.Println("\nTo complete authentication, please visit:")
+	fmt.Println(i18n.T("\nTo complete authentication, please visit:"))
 	fmt.Printf("  %s\n", deviceAuth.VerificationURIComplete)
-	fmt.Printf("\nUser Code: %s\n\n", deviceAuth.UserCode)
+	fmt.Printf(i18n.T("\nUser Code: %s\n\n"), deviceAuth.UserCode)
 
 	// Try to open browser
 	_ = browser.OpenURL(deviceAuth.VerificationURIComplete)
 
 	// Start spinner
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = " Waiting for you to complete the login in the browser..."
+	s.Suffix = i18n.T(" Waiting for you to complete the login in the browser...")
 	s.Start()
 
 	// Poll for token
@@ -78,7 +80,7 @@ func runLogin(cmd *cobra.Command, args []string) error {
 	}
 
 	s.Stop()
-	fmt.Println("Login successful!")
+	fmt.Println(i18n.T("Login successful!"))
 
 	// Load or create config
 	cfg, err := config.Load()
@@ -94,53 +96,61 @@ func runLogin(cmd *cobra.Command, args []string) error {
 	cfg.LoggedInAt = time.Now().Format(time.RFC3339)
 
 	if err := config.SetConfig(cfg); err != nil {
-		return fmt.Errorf("failed to save credentials: %w", err)
+		return fmt.Errorf(i18n.T("failed to save credentials: %w"), err)
 	}
 
-	fmt.Println("\nAuthentication complete! You are now logged in.")
+	fmt.Println(i18n.T("\nAuthentication complete! You are now logged in."))
 	return nil
 }
 
 func runLogout(cmd *cobra.Command, args []string) error {
 	cfg := config.Get()
 	if cfg == nil || cfg.BaseURL == "" {
-		fmt.Println("You are not currently logged in.")
+		fmt.Println(i18n.T("You are not currently logged in."))
 		return nil
 	}
 
 	// Clear all stored credentials
+	lang := cfg.Lang
 	if err := config.Clear(); err != nil {
-		return fmt.Errorf("failed to clear credentials: %w", err)
+		return fmt.Errorf(i18n.T("failed to clear credentials: %w"), err)
 	}
 
-	fmt.Println("Successfully logged out. All credentials have been cleared.")
+	// The language is a preference, not a credential.
+	if lang != "" {
+		if err := config.Set("lang", lang); err != nil {
+			return err
+		}
+	}
+
+	fmt.Println(i18n.T("Successfully logged out. All credentials have been cleared."))
 	return nil
 }
 
 func runStatus(cmd *cobra.Command, args []string) error {
 	cfg := config.Get()
 	if cfg == nil || cfg.BaseURL == "" || cfg.AccessToken == "" {
-		fmt.Println("Not logged in.")
-		fmt.Println("Run \"nk auth login\" to authenticate.")
+		fmt.Println(i18n.T("Not logged in."))
+		fmt.Println(i18n.T("Run \"nk auth login\" to authenticate."))
 		return nil
 	}
 
-	fmt.Println("\nAuthentication Status:")
+	fmt.Println(i18n.T("\nAuthentication Status:"))
 	fmt.Println("----------------------")
-	fmt.Printf("API endpoint:  %s\n", cfg.BaseURL)
-	fmt.Printf("Auth endpoint: %s\n", auth.CognitoDomain)
+	fmt.Printf(i18n.T("API endpoint:  %s\n"), cfg.BaseURL)
+	fmt.Printf(i18n.T("Auth endpoint: %s\n"), auth.CognitoDomain)
 
 	if payload, err := auth.DecodeJWT(cfg.IDToken); err == nil && payload.Email != "" {
-		fmt.Printf("Logged in as:  %s\n", payload.Email)
+		fmt.Printf(i18n.T("Logged in as:  %s\n"), payload.Email)
 	}
 
 	// Local check: short-lived ID token expiry (the one that triggers refresh).
 	fmt.Println()
 	if expiry, err := auth.GetTokenExpiry(cfg.IDToken); err == nil {
 		if auth.IsTokenExpired(cfg.IDToken) {
-			fmt.Println("Access token:  expired — auto-refreshes on next command (see Token usable below)")
+			fmt.Println(i18n.T("Access token:  expired — auto-refreshes on next command (see Token usable below)"))
 		} else {
-			fmt.Printf("Access token:  valid (expires in %s)\n", time.Until(expiry).Round(time.Minute))
+			fmt.Printf(i18n.T("Access token:  valid (expires in %s)\n"), time.Until(expiry).Round(time.Minute))
 		}
 	}
 
@@ -149,33 +159,33 @@ func runStatus(cmd *cobra.Command, args []string) error {
 	allOK := true
 	if err := auth.CheckAuthEndpoint(); err != nil {
 		allOK = false
-		fmt.Printf("Auth reachable: NO — %s\n", err)
+		fmt.Printf(i18n.T("Auth reachable: NO — %s\n"), err)
 		if strings.Contains(err.Error(), "no such host") {
-			fmt.Println("                → the auth host does not resolve. Your nk may be")
-			fmt.Println("                  outdated (pointing at a retired pool). Try:")
-			fmt.Println("                  brew upgrade nikte && nk auth login")
+			fmt.Println(i18n.T("                → the auth host does not resolve. Your nk may be"))
+			fmt.Println(i18n.T("                  outdated (pointing at a retired pool). Try:"))
+			fmt.Println(i18n.T("                  brew upgrade nikte && nk auth login"))
 		}
 	} else {
-		fmt.Println("Auth reachable: yes")
+		fmt.Println(i18n.T("Auth reachable: yes"))
 	}
 
 	// Live check 2: can we obtain a usable token? (Refreshes against Cognito if the
 	// access token is expired — exercises the exact path that fails after idle.)
 	if _, err := auth.EnsureValidToken(); err != nil {
 		allOK = false
-		fmt.Printf("Token usable:  NO — %s\n", err)
-		if strings.Contains(err.Error(), "no refresh token") || strings.Contains(err.Error(), "invalid_grant") {
-			fmt.Println("                → run \"nk auth login\" to re-authenticate.")
+		fmt.Printf(i18n.T("Token usable:  NO — %s\n"), err)
+		if errors.Is(err, auth.ErrNoRefreshToken) || strings.Contains(err.Error(), "invalid_grant") {
+			fmt.Println(i18n.T("                → run \"nk auth login\" to re-authenticate."))
 		}
 	} else {
-		fmt.Println("Token usable:  yes")
+		fmt.Println(i18n.T("Token usable:  yes"))
 	}
 
 	fmt.Println()
 	if allOK {
-		fmt.Println("Status: OK — you are ready to use nk.")
+		fmt.Println(i18n.T("Status: OK — you are ready to use nk."))
 	} else {
-		fmt.Println("Status: PROBLEM — see above.")
+		fmt.Println(i18n.T("Status: PROBLEM — see above."))
 	}
 	fmt.Println()
 	return nil
@@ -184,31 +194,31 @@ func runStatus(cmd *cobra.Command, args []string) error {
 func runWhoami(cmd *cobra.Command, args []string) error {
 	cfg := config.Get()
 	if cfg == nil || cfg.BaseURL == "" || cfg.AccessToken == "" {
-		fmt.Println("You are not currently logged in.")
-		fmt.Println("Run \"nk auth login\" to authenticate.")
+		fmt.Println(i18n.T("You are not currently logged in."))
+		fmt.Println(i18n.T("Run \"nk auth login\" to authenticate."))
 		return nil
 	}
 
-	fmt.Println("\nCurrent Authentication Status:")
+	fmt.Println(i18n.T("\nCurrent Authentication Status:"))
 	fmt.Println("------------------------------")
-	fmt.Printf("Base URL: %s\n", cfg.BaseURL)
+	fmt.Printf(i18n.T("Base URL: %s\n"), cfg.BaseURL)
 
 	// Decode and display ID token payload if available
 	if cfg.IDToken != "" {
 		payload, err := auth.DecodeJWT(cfg.IDToken)
 		if err == nil {
-			fmt.Println("\nUser Information:")
+			fmt.Println(i18n.T("\nUser Information:"))
 			if payload.Sub != "" {
-				fmt.Printf("  User ID: %s\n", payload.Sub)
+				fmt.Printf(i18n.T("  User ID: %s\n"), payload.Sub)
 			}
 			if payload.Email != "" {
-				fmt.Printf("  Email: %s\n", payload.Email)
+				fmt.Printf(i18n.T("  Email: %s\n"), payload.Email)
 			}
 			if payload.Name != "" {
-				fmt.Printf("  Name: %s\n", payload.Name)
+				fmt.Printf(i18n.T("  Name: %s\n"), payload.Name)
 			}
 			if payload.PreferredUsername != "" {
-				fmt.Printf("  Username: %s\n", payload.PreferredUsername)
+				fmt.Printf(i18n.T("  Username: %s\n"), payload.PreferredUsername)
 			}
 		}
 	}
@@ -220,19 +230,19 @@ func runWhoami(cmd *cobra.Command, args []string) error {
 			sessionExpiry := loginDate.AddDate(1, 0, 0) // 365 days
 			daysRemaining := int(time.Until(sessionExpiry).Hours() / 24)
 
-			fmt.Println("\nSession Information:")
-			fmt.Printf("  Logged in: %s\n", loginDate.Local().Format("Jan 2, 2006 3:04 PM"))
-			fmt.Printf("  Session expires: %s\n", sessionExpiry.Local().Format("Jan 2, 2006 3:04 PM"))
+			fmt.Println(i18n.T("\nSession Information:"))
+			fmt.Printf(i18n.T("  Logged in: %s\n"), i18n.DateTime(loginDate.Local()))
+			fmt.Printf(i18n.T("  Session expires: %s\n"), i18n.DateTime(sessionExpiry.Local()))
 			if daysRemaining > 0 {
-				fmt.Printf("  Status: Valid (%d days remaining)\n", daysRemaining)
+				fmt.Printf(i18n.T("  Status: Valid (%d days remaining)\n"), daysRemaining)
 			} else {
-				fmt.Println("  Status: EXPIRED (please login again)")
+				fmt.Println(i18n.T("  Status: EXPIRED (please login again)"))
 			}
 		}
 	} else {
-		fmt.Println("\nSession Information:")
-		fmt.Println("  Session expires: ~1 year from login")
-		fmt.Println("  (Re-login to see exact expiration date)")
+		fmt.Println(i18n.T("\nSession Information:"))
+		fmt.Println(i18n.T("  Session expires: ~1 year from login"))
+		fmt.Println(i18n.T("  (Re-login to see exact expiration date)"))
 	}
 
 	fmt.Println()
