@@ -1,7 +1,6 @@
 package upload
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"mime"
@@ -33,10 +32,10 @@ type CompletedPart struct {
 // ProgressCallback is called during upload with progress updates
 type ProgressCallback func(completed, total int, completedBytes, totalBytes int64)
 
-// UploadParts uploads file parts to S3 using presigned URLs
-func UploadParts(presignedUrls []PresignedURL, fileBuffer []byte, partSize int, onProgress ProgressCallback) ([]CompletedPart, error) {
+// UploadParts uploads file parts to S3 using presigned URLs. Each part is read
+// from src as it is sent, so the file is never held in memory.
+func UploadParts(presignedUrls []PresignedURL, src io.ReaderAt, totalBytes int64, partSize int, onProgress ProgressCallback) ([]CompletedPart, error) {
 	totalParts := len(presignedUrls)
-	totalBytes := int64(len(fileBuffer))
 	completedParts := make([]CompletedPart, 0, totalParts)
 	var completedBytes int64
 
@@ -57,26 +56,22 @@ func UploadParts(presignedUrls []PresignedURL, fileBuffer []byte, partSize int, 
 
 		for idx, pu := range batch {
 			go func(pu PresignedURL, idx int) {
-				start := (pu.PartNumber - 1) * partSize
-				endIdx := start + partSize
-				if endIdx > len(fileBuffer) {
-					endIdx = len(fileBuffer)
-				}
-				partData := fileBuffer[start:endIdx]
+				start := int64(pu.PartNumber-1) * int64(partSize)
+				size := min(int64(partSize), totalBytes-start)
 
 				// Small delay between starting concurrent uploads
 				if idx > 0 {
 					time.Sleep(100 * time.Millisecond * time.Duration(idx))
 				}
 
-				etag, err := uploadPart(pu.URL, partData, pu.PartNumber)
+				etag, err := uploadPart(pu.URL, src, start, size, pu.PartNumber)
 				results <- struct {
 					part CompletedPart
 					size int64
 					err  error
 				}{
 					part: CompletedPart{PartNumber: pu.PartNumber, ETag: etag},
-					size: int64(len(partData)),
+					size: size,
 					err:  err,
 				}
 			}(pu, idx)
@@ -103,7 +98,7 @@ func UploadParts(presignedUrls []PresignedURL, fileBuffer []byte, partSize int, 
 	return completedParts, nil
 }
 
-func uploadPart(presignedURL string, data []byte, partNumber int) (string, error) {
+func uploadPart(presignedURL string, src io.ReaderAt, start, size int64, partNumber int) (string, error) {
 	var lastErr error
 
 	for attempt := 0; attempt < maxRetries; attempt++ {
@@ -111,14 +106,17 @@ func uploadPart(presignedURL string, data []byte, partNumber int) (string, error
 			Timeout: time.Duration(bodyTimeoutMS) * time.Millisecond,
 		}
 
-		req, err := http.NewRequest("PUT", presignedURL, bytes.NewReader(data))
+		req, err := http.NewRequest("PUT", presignedURL, io.NewSectionReader(src, start, size))
 		if err != nil {
 			lastErr = err
 			continue
 		}
 
-		req.Header.Set("Content-Length", fmt.Sprintf("%d", len(data)))
-		req.ContentLength = int64(len(data))
+		req.ContentLength = size
+		// Lets the client resend the part if S3 answers with a 307 redirect.
+		req.GetBody = func() (io.ReadCloser, error) {
+			return io.NopCloser(io.NewSectionReader(src, start, size)), nil
+		}
 
 		resp, err := client.Do(req)
 		if err != nil {

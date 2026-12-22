@@ -11,15 +11,15 @@ import (
 )
 
 var (
-	recDuration     int
-	recSelect       bool
-	recFormat       string
-	recFPS          int
-	recWidth        int
-	recPermanent    bool
-	recTTL          string
-	recPublic       bool
-	recPassword     string
+	recDuration  int
+	recSelect    bool
+	recFormat    string
+	recFPS       int
+	recWidth     int
+	recPermanent bool
+	recTTL       string
+	recPublic    bool
+	recPassword  string
 )
 
 const (
@@ -74,6 +74,11 @@ func runRec(cmd *cobra.Command, args []string) error {
 	// ffmpeg required for gif and mp4
 	if recFormat != "mov" && !platform.HasFFmpeg() {
 		return fmt.Errorf("ffmpeg is required for %s format. Install with: brew install ffmpeg", recFormat)
+	}
+
+	addPermanent, addTTL = recPermanent, recTTL
+	if err := validateAddTTL(); err != nil {
+		return err
 	}
 
 	// Cap duration

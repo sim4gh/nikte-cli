@@ -13,7 +13,11 @@ func addShortcutCommands() {
 	cCmd := &cobra.Command{
 		Use:   "c",
 		Short: "Quick add from clipboard (alias for \"nk a\")",
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := validateAddFlags(); err != nil {
+				return err
+			}
 			s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
 			return handleClipboard(s)
 		},
@@ -34,7 +38,11 @@ func addShortcutCommands() {
 	scCmd := &cobra.Command{
 		Use:   "sc",
 		Short: "Quick screenshot (alias for \"nk a sc\")",
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := validateAddFlags(); err != nil {
+				return err
+			}
 			s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
 			return handleScreenshot(s)
 		},

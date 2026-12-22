@@ -66,17 +66,12 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 	fmt.Printf("Type: %s\n", contentType)
 
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = " Reading file..."
-	s.Start()
 
-	fileData, err := os.ReadFile(filePath)
+	file, err := os.Open(filePath)
 	if err != nil {
-		s.Stop()
 		return err
 	}
-
-	s.Stop()
-	fmt.Println("File read successfully")
+	defer file.Close()
 
 	// Initialize the replacement upload
 	s.Suffix = " Initializing update..."
@@ -133,7 +128,7 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 	s.Suffix = fmt.Sprintf(" Uploading 0/%d parts...", totalParts)
 	s.Start()
 
-	completedParts, err := upload.UploadParts(presignedUrls, fileData, initResp.PartSize, func(completed, total int, completedBytes, totalBytes int64) {
+	completedParts, err := upload.UploadParts(presignedUrls, file, fileSize, initResp.PartSize, func(completed, total int, completedBytes, totalBytes int64) {
 		progress := util.CreateProgressBar(completedBytes, totalBytes, 30)
 		s.Suffix = fmt.Sprintf(" Uploading %d/%d parts... %s %s/%s", completed, total, progress, util.FormatBytes(completedBytes), util.FormatBytes(totalBytes))
 	})
@@ -144,6 +139,10 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 
 	s.Stop()
 	fmt.Printf("Uploaded %d parts\n", totalParts)
+
+	if err := checkUnchanged(file, fileInfo); err != nil {
+		return err
+	}
 
 	// Complete the update (swaps the new content in, syncs the share)
 	s.Suffix = " Finalizing update..."

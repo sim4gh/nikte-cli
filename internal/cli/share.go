@@ -27,6 +27,9 @@ var (
 
 const defaultShareExpiryDays = 1
 
+// shareListLimit is the most shares the backend returns in one response.
+const shareListLimit = 100
+
 func addShareCommand() {
 	shareCmd := &cobra.Command{
 		Use:   "sh <id>",
@@ -68,6 +71,10 @@ All shares use share.nikte.co/{id}`,
 
 func runShare(cmd *cobra.Command, args []string) error {
 	id := args[0]
+
+	if err := validateShareExpires(shareExpires); err != nil {
+		return err
+	}
 
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
 	s.Suffix = " Creating share link..."
@@ -258,6 +265,19 @@ func buildShareBody() map[string]interface{} {
 	return body
 }
 
+func validateShareExpires(expires string) error {
+	if expires == "" {
+		return nil
+	}
+	if days, err := strconv.Atoi(strings.TrimSuffix(expires, "d")); err == nil && strings.HasSuffix(expires, "d") && days > 0 {
+		return nil
+	}
+	if _, err := util.ParseTTL(expires); err != nil {
+		return fmt.Errorf("invalid --expires value %q. Use a format like 12h or 7d", expires)
+	}
+	return nil
+}
+
 func parseExpiresToDays(expiresStr string) int {
 	if expiresStr == "" {
 		return defaultShareExpiryDays
@@ -289,7 +309,7 @@ func runShareList(cmd *cobra.Command, args []string) error {
 	s.Suffix = " Loading shares..."
 	s.Start()
 
-	resp, err := api.Get("/shares")
+	resp, err := api.Get(fmt.Sprintf("/shares?limit=%d", shareListLimit))
 	s.Stop()
 	if err != nil {
 		return err
@@ -342,6 +362,10 @@ func runShareList(cmd *cobra.Command, args []string) error {
 	}
 	table.Render()
 
+	if len(result.Shares) >= shareListLimit {
+		fmt.Printf("\nShowing %d shares. There may be more: the server returns at most %d.\n", len(result.Shares), shareListLimit)
+		return nil
+	}
 	fmt.Printf("\nTotal: %d shares\n", len(result.Shares))
 	return nil
 }

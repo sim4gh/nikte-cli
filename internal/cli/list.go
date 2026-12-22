@@ -3,10 +3,12 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/briandowns/spinner"
@@ -23,6 +25,7 @@ var (
 	listSort        string
 	listRaw         bool
 	listInteractive bool
+	listAll         bool
 )
 
 // Item represents a unified item
@@ -61,6 +64,8 @@ Examples:
 	listCmd.Flags().BoolVar(&listRaw, "raw", false, "Output as JSON (for piping)")
 	listCmd.Flags().BoolVarP(&listInteractive, "interactive", "i", false, "Interactive navigable list")
 
+	listCmd.Flags().BoolVarP(&listAll, "all", "a", false, "List every item, not just the most recent")
+
 	rootCmd.AddCommand(listCmd)
 }
 
@@ -69,9 +74,13 @@ func runList(cmd *cobra.Command, args []string) error {
 	s.Suffix = " Fetching items..."
 	s.Start()
 
-	allItems := fetchAllItems()
+	everything := needsEveryItem()
+	allItems, more, err := fetchItems(everything)
 
 	s.Stop()
+	if err != nil {
+		return err
+	}
 
 	// Apply filters
 	if listType != "" {
@@ -163,35 +172,106 @@ func runList(cmd *cobra.Command, args []string) error {
 		fmt.Printf("Filters: %s\n", strings.Join(activeFilters, ", "))
 	}
 
+	if more {
+		fmt.Println("\nThese are only the most recent items. Use nk ls --all to see everything.")
+	}
+
 	fmt.Println("\nTypes: Text, File, Screenshot, Pro")
 
 	return nil
 }
 
-// fetchAllItems fetches shorts, screenshots, and files concurrently and returns
-// them combined (unfiltered, unsorted).
-func fetchAllItems() []Item {
-	shortsChan := make(chan []Item)
-	screenshotsChan := make(chan []Item)
-	filesChan := make(chan []Item)
-
-	go func() { shortsChan <- fetchShorts() }()
-	go func() { screenshotsChan <- fetchScreenshots() }()
-	go func() { filesChan <- fetchFiles() }()
-
-	shorts := <-shortsChan
-	screenshots := <-screenshotsChan
-	files := <-filesChan
-
-	return append(append(shorts, screenshots...), files...)
+// needsEveryItem reports whether the requested view is only right with the full
+// set: filters, searches, other orders and exports cannot work on one page.
+func needsEveryItem() bool {
+	return listAll || listInteractive || listRaw || listType != "" || listSearch != "" ||
+		listLimit != "" || (listSort != "" && listSort != "date")
 }
 
-func fetchShorts() []Item {
-	resp, err := api.Get("/shorts")
-	if err != nil || resp.StatusCode != 200 {
-		return nil
+// fetchAllItems fetches every item of the account.
+func fetchAllItems() ([]Item, error) {
+	items, _, err := fetchItems(true)
+	return items, err
+}
+
+// fetchItems fetches shorts, screenshots, and files concurrently and returns
+// them combined (unfiltered, unsorted). With everything=false it reads only the
+// first page of each; more reports whether items were left out.
+func fetchItems(everything bool) (items []Item, more bool, err error) {
+	type page struct {
+		items []Item
+		more  bool
+		err   error
+	}
+	sources := []struct {
+		path  string
+		parse func(*api.Response) ([]Item, error)
+	}{
+		{"/shorts", parseShorts},
+		{"/screenshots", parseScreenshots},
+		{"/files", parseFiles},
 	}
 
+	pages := make([]page, len(sources))
+	var wg sync.WaitGroup
+	for i, src := range sources {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			p := &pages[i]
+			p.items, p.more, p.err = fetchPages(api.Get, src.path, everything, src.parse)
+		}()
+	}
+	wg.Wait()
+
+	for _, p := range pages {
+		if p.err != nil {
+			return nil, false, p.err
+		}
+		items = append(items, p.items...)
+		more = more || p.more
+	}
+	return items, more, nil
+}
+
+// fetchPages follows the nextToken of a list endpoint.
+func fetchPages(get func(string) (*api.Response, error), path string, everything bool, parse func(*api.Response) ([]Item, error)) (items []Item, more bool, err error) {
+	next := ""
+	seen := map[string]bool{}
+	for {
+		pagePath := path
+		if next != "" {
+			pagePath += "?nextToken=" + url.QueryEscape(next)
+		}
+		resp, err := get(pagePath)
+		if err != nil {
+			return nil, false, err
+		}
+		if resp.StatusCode != 200 {
+			return nil, false, fmt.Errorf("failed to list %s (status %d): %s", strings.TrimPrefix(path, "/"), resp.StatusCode, resp.GetString("message"))
+		}
+		pageItems, err := parse(resp)
+		if err != nil {
+			return nil, false, err
+		}
+		items = append(items, pageItems...)
+
+		token := resp.GetString("nextToken")
+		if token == "" {
+			return items, false, nil
+		}
+		if !everything {
+			return items, true, nil
+		}
+		if seen[token] {
+			return nil, false, fmt.Errorf("failed to list %s: the server repeated a page", strings.TrimPrefix(path, "/"))
+		}
+		seen[token] = true
+		next = token
+	}
+}
+
+func parseShorts(resp *api.Response) ([]Item, error) {
 	var result struct {
 		Shorts []struct {
 			ShortID        string `json:"shortId"`
@@ -206,7 +286,7 @@ func fetchShorts() []Item {
 		} `json:"shorts"`
 	}
 	if err := resp.Unmarshal(&result); err != nil {
-		return nil
+		return nil, err
 	}
 
 	var items []Item
@@ -239,15 +319,10 @@ func fetchShorts() []Item {
 			Source:    "short",
 		})
 	}
-	return items
+	return items, nil
 }
 
-func fetchScreenshots() []Item {
-	resp, err := api.Get("/screenshots")
-	if err != nil || resp.StatusCode != 200 {
-		return nil
-	}
-
+func parseScreenshots(resp *api.Response) ([]Item, error) {
 	var result struct {
 		Screenshots []struct {
 			ScreenshotID string `json:"screenshotId"`
@@ -259,7 +334,7 @@ func fetchScreenshots() []Item {
 		} `json:"screenshots"`
 	}
 	if err := resp.Unmarshal(&result); err != nil {
-		return nil
+		return nil, err
 	}
 
 	var items []Item
@@ -283,15 +358,10 @@ func fetchScreenshots() []Item {
 			Source:    "screenshot",
 		})
 	}
-	return items
+	return items, nil
 }
 
-func fetchFiles() []Item {
-	resp, err := api.Get("/files")
-	if err != nil || resp.StatusCode != 200 {
-		return nil
-	}
-
+func parseFiles(resp *api.Response) ([]Item, error) {
 	var result struct {
 		Files []struct {
 			FileID    string `json:"fileId"`
@@ -303,7 +373,7 @@ func fetchFiles() []Item {
 		} `json:"files"`
 	}
 	if err := resp.Unmarshal(&result); err != nil {
-		return nil
+		return nil, err
 	}
 
 	var items []Item
@@ -323,7 +393,7 @@ func fetchFiles() []Item {
 			Source:    "file",
 		})
 	}
-	return items
+	return items, nil
 }
 
 func filterByType(items []Item, typeFilter string) []Item {
