@@ -205,7 +205,7 @@ func formatTUIRow(item Item) string {
 	if content == "" {
 		content = item.Filename
 	}
-	content = util.Truncate(util.ReplaceNewlines(content), 40)
+	content = util.Truncate(util.ReplaceNewlines(content), 35)
 
 	size := ""
 	if item.Size > 0 {
@@ -217,7 +217,7 @@ func formatTUIRow(item Item) string {
 		expiry = util.FormatExpiry(item.ExpiresAt)
 	}
 
-	return fmt.Sprintf("%-10s %-10s %-42s %-9s %s", item.ID, typeName, content, size, expiry)
+	return fmt.Sprintf("%-10s %-10s %-37s %-9s %s", item.ID, typeName, content, size, expiry)
 }
 
 func tuiTypeLabel(t string) string {

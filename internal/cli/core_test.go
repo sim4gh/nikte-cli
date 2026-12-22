@@ -34,11 +34,20 @@ func TestAddRejectsMistakesBeforeUploading(t *testing.T) {
 			t.Errorf("runAdd(%q) = %v, want %q", input, err, want)
 		}
 	}
-	addEncrypt = true
-	err := runAdd(nil, []string{"clave/privada"})
-	addEncrypt = false
-	if err == nil || strings.Contains(err.Error(), "privada") {
-		t.Errorf("a secret must be rejected without being printed, got %v", err)
+	for _, secret := range []string{"clave/privada", dir} {
+		addEncrypt = true
+		err := runAdd(nil, []string{secret})
+		addEncrypt = false
+		if err == nil || strings.Contains(err.Error(), secret) {
+			t.Errorf("a secret must be rejected without being printed, got %v", err)
+		}
+	}
+	notADir := filepath.Join(dir, "plano")
+	if err := os.WriteFile(notADir, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runAdd(nil, []string{filepath.Join(notADir, "x.pdf")}); err == nil || strings.Contains(err.Error(), "not found") {
+		t.Errorf("the real read error must be reported, got %v", err)
 	}
 	if err := maxOneInput(nil, []string{"a.pdf", "b.pdf"}); err == nil {
 		t.Error("two inputs should be rejected")

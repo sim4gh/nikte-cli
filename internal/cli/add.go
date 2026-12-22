@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -116,6 +117,9 @@ func runAdd(cmd *cobra.Command, args []string) error {
 	if input != "" {
 		fileInfo, err := os.Stat(input)
 		switch {
+		case err == nil && fileInfo.IsDir() && addEncrypt:
+			// The input may be the secret itself: do not print it.
+			return fmt.Errorf("the input is a folder. Compress it first and upload the .zip. If it is text, add --text")
 		case err == nil && fileInfo.IsDir():
 			return fmt.Errorf("%q is a folder. Compress it first and upload the .zip", input)
 		case err == nil:
@@ -123,6 +127,8 @@ func runAdd(cmd *cobra.Command, args []string) error {
 		case looksLikePath(input) && addEncrypt:
 			// The input may be the secret itself: do not print it.
 			return fmt.Errorf("the input looks like a file path, but no such file exists. If it is text, add --text")
+		case looksLikePath(input) && !errors.Is(err, os.ErrNotExist):
+			return fmt.Errorf("cannot read the file: %w", err)
 		case looksLikePath(input):
 			return fmt.Errorf("file %q not found. To add it as text, use: nk a --text %q", input, input)
 		}
