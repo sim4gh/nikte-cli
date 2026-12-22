@@ -22,6 +22,7 @@ var (
 type tuiModel struct {
 	items         []Item
 	cursor        int
+	height        int // terminal rows; 0 until known
 	status        string
 	pendingDelete bool
 	quitting      bool
@@ -35,6 +36,7 @@ type deletedMsg struct {
 
 // refreshedMsg carries a freshly fetched item list.
 type refreshedMsg struct {
+	err   error
 	items []Item
 }
 
@@ -53,6 +55,9 @@ func (m tuiModel) selected() (Item, bool) {
 
 func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.height = msg.Height
+
 	case tea.KeyMsg:
 		// A pending delete intercepts the next keystroke for confirmation.
 		if m.pendingDelete {
@@ -120,6 +125,10 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case refreshedMsg:
+		if msg.err != nil {
+			m.status = "Refresh failed: " + util.Truncate(util.ReplaceNewlines(msg.err.Error()), 60)
+			return m, nil
+		}
 		m.items = msg.items
 		if m.cursor >= len(m.items) {
 			m.cursor = len(m.items) - 1
@@ -148,6 +157,19 @@ func (m *tuiModel) removeByID(id string) {
 	}
 }
 
+// tuiChromeRows is what View prints around the rows: header, blanks and status.
+const tuiChromeRows = 5
+
+// visibleRange returns the rows that fit on screen, always including the cursor.
+func (m tuiModel) visibleRange() (start, end int) {
+	if m.height == 0 {
+		return 0, len(m.items)
+	}
+	rows := max(1, m.height-tuiChromeRows)
+	start = max(0, min(m.cursor-rows/2, len(m.items)-rows))
+	return start, min(start+rows, len(m.items))
+}
+
 func (m tuiModel) View() string {
 	if m.quitting {
 		return ""
@@ -160,7 +182,9 @@ func (m tuiModel) View() string {
 		b.WriteString(tuiDimStyle.Render("  No items.") + "\n")
 	}
 
-	for i, item := range m.items {
+	start, end := m.visibleRange()
+	for i := start; i < end; i++ {
+		item := m.items[i]
 		line := formatTUIRow(item)
 		if i == m.cursor {
 			b.WriteString(tuiSelectedStyle.Render("> "+line) + "\n")
@@ -181,7 +205,7 @@ func formatTUIRow(item Item) string {
 	if content == "" {
 		content = item.Filename
 	}
-	content = util.Truncate(util.ReplaceNewlines(content), 40)
+	content = util.Truncate(util.ReplaceNewlines(content), 35)
 
 	size := ""
 	if item.Size > 0 {
@@ -193,7 +217,7 @@ func formatTUIRow(item Item) string {
 		expiry = util.FormatExpiry(item.ExpiresAt)
 	}
 
-	return fmt.Sprintf("%-5s %-10s %-42s %-9s %s", item.ID, typeName, content, size, expiry)
+	return fmt.Sprintf("%-10s %-10s %-37s %-9s %s", item.ID, typeName, content, size, expiry)
 }
 
 func tuiTypeLabel(t string) string {
@@ -225,7 +249,8 @@ func deleteItemCmd(id string) tea.Cmd {
 // refreshItemsCmd re-fetches all items off the UI thread.
 func refreshItemsCmd() tea.Cmd {
 	return func() tea.Msg {
-		return refreshedMsg{items: fetchAllItems()}
+		items, err := fetchAllItems()
+		return refreshedMsg{items: items, err: err}
 	}
 }
 

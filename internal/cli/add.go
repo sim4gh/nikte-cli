@@ -1,10 +1,15 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/atotto/clipboard"
@@ -31,6 +36,7 @@ var (
 	addMaxViews   int
 	addEncrypt    bool
 	addEncPass    string
+	addAsText     bool
 )
 
 const (
@@ -55,6 +61,7 @@ Examples:
     ├ --permanent              Add with no expiration
     └ photo.jpg --public       Add and share`,
 		Aliases: []string{"add"},
+		Args:    maxOneInput,
 		RunE:    runAdd,
 	}
 
@@ -72,6 +79,8 @@ Examples:
 	addCmd.Flags().BoolVarP(&addEncrypt, "encrypt", "e", false, "Encrypt client-side before upload (zero-knowledge; server never sees plaintext)")
 	addCmd.Flags().StringVar(&addEncPass, "enc-pass", "", "Encryption passphrase (else prompt or NIKTE_PASSPHRASE)")
 
+	addCmd.Flags().BoolVar(&addAsText, "text", false, "Treat the input as text even if it looks like a file path")
+
 	rootCmd.AddCommand(addCmd)
 }
 
@@ -79,21 +88,25 @@ func runAdd(cmd *cobra.Command, args []string) error {
 	var input string
 	if len(args) > 0 {
 		input = args[0]
+		// An empty argument is usually an unset variable, not a request to
+		// upload (or publish) whatever is in the clipboard.
+		if strings.TrimSpace(input) == "" {
+			return fmt.Errorf("the input is empty. To add the clipboard, use nk a without arguments")
+		}
 	}
 
-	// Encryption is for private at-rest storage: a public/password share of an
-	// encrypted item would only expose unusable ciphertext to the recipient (it's
-	// not their account, so they can't `nk g` to decrypt). Refuse the combination.
-	if addEncrypt && (addPublic || addPassword != "") {
-		return fmt.Errorf(`--encrypt cannot be combined with --public/--password
-
-Encrypted items are private (only you can decrypt them with your passphrase).
-To share a secret, use a password-protected or burn-after-read share instead:
-  nk a "secret" --public --max-views 1
-  nk sh <id> --password <pw>`)
+	if err := validateAddFlags(); err != nil {
+		return err
 	}
 
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
+
+	if addAsText {
+		if input == "" {
+			return fmt.Errorf("--text needs the text to add. Usage: nk a --text \"content\"")
+		}
+		return handleTextContent(input, s)
+	}
 
 	// Case 1: Screenshot command "nk a sc"
 	if input == "sc" {
@@ -102,8 +115,22 @@ To share a secret, use a password-protected or burn-after-read share instead:
 
 	// Case 2: File path provided
 	if input != "" {
-		if fileInfo, err := os.Stat(input); err == nil && !fileInfo.IsDir() {
+		fileInfo, err := os.Stat(input)
+		switch {
+		case err == nil && fileInfo.IsDir() && addEncrypt:
+			// The input may be the secret itself: do not print it.
+			return fmt.Errorf("the input is a folder. Compress it first and upload the .zip. If it is text, add --text")
+		case err == nil && fileInfo.IsDir():
+			return fmt.Errorf("%q is a folder. Compress it first and upload the .zip", input)
+		case err == nil:
 			return handleFileUpload(input, s)
+		case looksLikePath(input) && addEncrypt:
+			// The input may be the secret itself: do not print it.
+			return fmt.Errorf("the input looks like a file path, but no such file exists. If it is text, add --text")
+		case looksLikePath(input) && !errors.Is(err, os.ErrNotExist):
+			return fmt.Errorf("cannot read the file: %w", err)
+		case looksLikePath(input):
+			return fmt.Errorf("file %q not found. To add it as text, use: nk a --text %q", input, input)
 		}
 	}
 
@@ -161,26 +188,38 @@ func handleFileUpload(filePath string, s *spinner.Spinner) error {
 		return fmt.Errorf("file too large. Maximum size is 10GB, file is %s", util.FormatBytes(fileInfo.Size()))
 	}
 
-	filename := filepath.Base(filePath)
-	contentType := upload.GetMimeType(filePath)
-	fileSize := fileInfo.Size()
+	file, err := os.Open(filePath)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	return uploadContent(filepath.Base(filePath), upload.GetMimeType(filePath), file, fileInfo.Size(), s, func() error {
+		return checkUnchanged(file, fileInfo)
+	})
+}
+
+// checkUnchanged fails if the file was written to since before was read: its
+// parts are read as they are sent, so they could belong to different versions.
+func checkUnchanged(file *os.File, before os.FileInfo) error {
+	now, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if now.Size() != before.Size() || !now.ModTime().Equal(before.ModTime()) {
+		return fmt.Errorf("the file changed while it was being uploaded. Nothing was saved; try again")
+	}
+	return nil
+}
+
+// uploadContent uploads src as a file item. verify runs after the parts are sent
+// and before the item is saved.
+func uploadContent(filename, contentType string, src io.ReaderAt, fileSize int64, s *spinner.Spinner, verify func() error) error {
 	ttlSeconds := calculateTTL(true)
 
 	fmt.Printf("File: %s\n", filename)
 	fmt.Printf("Size: %s\n", util.FormatBytes(fileSize))
 	fmt.Printf("Type: %s\n", contentType)
-
-	s.Suffix = " Reading file..."
-	s.Start()
-
-	fileData, err := os.ReadFile(filePath)
-	if err != nil {
-		s.Stop()
-		return err
-	}
-
-	s.Stop()
-	fmt.Println("File read successfully")
 
 	// Client-side encryption: encrypt the bytes before upload. The ciphertext is
 	// self-describing and the filename is marked so `nk g` can decrypt it back.
@@ -189,14 +228,18 @@ func handleFileUpload(filePath string, s *spinner.Spinner) error {
 		if err != nil {
 			return err
 		}
+		fileData, err := io.ReadAll(io.NewSectionReader(src, 0, fileSize))
+		if err != nil {
+			return err
+		}
 		enc, err := crypto.EncryptBytes(pass, fileData)
 		if err != nil {
 			return fmt.Errorf("encryption failed: %w", err)
 		}
-		fileData = enc
+		src = bytes.NewReader(enc)
 		filename += crypto.FileSuffix
 		contentType = "application/octet-stream"
-		fileSize = int64(len(fileData))
+		fileSize = int64(len(enc))
 		fmt.Printf("Encrypted: %s (%s)\n", filename, util.FormatBytes(fileSize))
 	}
 
@@ -257,7 +300,7 @@ func handleFileUpload(filePath string, s *spinner.Spinner) error {
 	s.Suffix = fmt.Sprintf(" Uploading 0/%d parts...", totalParts)
 	s.Start()
 
-	completedParts, err := upload.UploadParts(presignedUrls, fileData, initResp.PartSize, func(completed, total int, completedBytes, totalBytes int64) {
+	completedParts, err := upload.UploadParts(presignedUrls, src, fileSize, initResp.PartSize, func(completed, total int, completedBytes, totalBytes int64) {
 		progress := util.CreateProgressBar(completedBytes, totalBytes, 30)
 		s.Suffix = fmt.Sprintf(" Uploading %d/%d parts... %s %s/%s", completed, total, progress, util.FormatBytes(completedBytes), util.FormatBytes(totalBytes))
 	})
@@ -268,6 +311,10 @@ func handleFileUpload(filePath string, s *spinner.Spinner) error {
 
 	s.Stop()
 	fmt.Printf("Uploaded %d parts\n", totalParts)
+
+	if err := verify(); err != nil {
+		return err
+	}
 
 	// Complete multipart upload
 	s.Suffix = " Finalizing upload..."
@@ -434,6 +481,13 @@ func uploadTextContent(content string, s *spinner.Spinner) error {
 }
 
 func uploadImage(imageData []byte, s *spinner.Spinner, source string) error {
+	// The screenshots endpoint can neither share nor hold encrypted content, so
+	// those images go through the file upload flow.
+	if addEncrypt || addPublic || addPassword != "" {
+		s.Stop()
+		return uploadImageAsFile(imageData, source)
+	}
+
 	ttlSeconds := calculateTTL(true)
 	base64Data := base64.StdEncoding.EncodeToString(imageData)
 
@@ -500,6 +554,77 @@ func uploadImage(imageData []byte, s *spinner.Spinner, source string) error {
 	return fmt.Errorf("failed to upload image: %s", resp.GetString("message"))
 }
 
+func uploadImageAsFile(imageData []byte, source string) error {
+	filename := fmt.Sprintf("%s-%s.png", source, time.Now().Format("20060102-150405"))
+	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
+	return uploadContent(filename, "image/png", bytes.NewReader(imageData), int64(len(imageData)), s, func() error { return nil })
+}
+
+// maxOneInput rejects extra arguments instead of silently ignoring them.
+func maxOneInput(cmd *cobra.Command, args []string) error {
+	if len(args) > 1 {
+		return fmt.Errorf("only one item can be added at a time, got %d. Quote text that has spaces, or compress several files into a .zip", len(args))
+	}
+	return nil
+}
+
+// looksLikePath reports whether input was probably meant as a file path, so a
+// mistyped path is not uploaded (or published) as text.
+func looksLikePath(input string) bool {
+	if strings.ContainsAny(input, "\n\r") || strings.Contains(input, "://") {
+		return false
+	}
+	for _, prefix := range []string{"/", "./", "../", "~/"} {
+		if strings.HasPrefix(input, prefix) {
+			return true
+		}
+	}
+	if !strings.ContainsAny(input, " \t") && (strings.Contains(input, "/") || strings.HasPrefix(input, ".")) {
+		return true
+	}
+	return pathExtension.MatchString(input)
+}
+
+// pathExtension matches a trailing file extension: a dot and up to 5
+// alphanumerics that include a letter.
+var pathExtension = regexp.MustCompile(`[^\s.]\.([A-Za-z][A-Za-z0-9]{0,4}|[0-9][A-Za-z][A-Za-z0-9]{0,3})$`)
+
+// validateAddFlags checks the flags shared by nk a, nk c and nk sc.
+func validateAddFlags() error {
+	// Encryption is for private at-rest storage: a public/password share of an
+	// encrypted item would only expose unusable ciphertext to the recipient (it's
+	// not their account, so they can't `nk g` to decrypt). Refuse the combination.
+	if addEncrypt && (addPublic || addPassword != "") {
+		return fmt.Errorf(`--encrypt cannot be combined with --public/--password
+
+Encrypted items are private (only you can decrypt them with your passphrase).
+To share a secret, use a password-protected or burn-after-read share instead:
+  nk a "secret" --public --max-views 1
+  nk sh <id> --password <pw>`)
+	}
+
+	return validateAddTTL()
+}
+
+func validateAddTTL() error {
+	if _, err := util.ParseTTL(addTTL); err != nil {
+		return fmt.Errorf("invalid --ttl value %q: %w", addTTL, err)
+	}
+	return nil
+}
+
+// permanentShareDays is how long the link of a permanent item lives; the
+// backend always sets an expiration on shares.
+const permanentShareDays = 3650
+
+// addShareDays makes a link live at least as long as the item it points to.
+func addShareDays() int {
+	if addPermanent {
+		return permanentShareDays
+	}
+	return max(1, (calculateTTL(true)+86400-1)/86400)
+}
+
 func calculateTTL(isFile bool) int {
 	if addPermanent {
 		return 0
@@ -530,7 +655,8 @@ func createShare(itemID, itemType string) error {
 	}
 
 	body := map[string]interface{}{
-		"isPublic": addPublic || addPassword == "",
+		"isPublic":      addPublic || addPassword == "",
+		"expiresInDays": addShareDays(),
 	}
 	if addPassword != "" {
 		body["password"] = addPassword
