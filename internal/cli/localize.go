@@ -38,7 +38,7 @@ func localizeHelp() {
 	cobra.AddTemplateFunc("spanishFlags", spanishFlags)
 	cobra.AddTemplateFunc("spanishUse", spanishUse)
 	rootCmd.SetUsageTemplate(spanishUsage)
-	addSpanishHelpFlag(rootCmd)
+	rootCmd.SetVersionTemplate("{{.Name}} versión {{.Version}}\n")
 }
 
 var spanishUse = strings.NewReplacer("[flags]", "[opciones]", "[input]", "[entrada]", "<file>", "<archivo>",
@@ -46,8 +46,12 @@ var spanishUse = strings.NewReplacer("[flags]", "[opciones]", "[input]", "[entra
 
 var flagType = regexp.MustCompile(`(?m)^(\s+(?:-\w, )?\s*--[\w-]+) (string|int)\b`)
 
-// spanishFlags translates what pflag adds to each flag: the kind of value, in the
-// same width so that columns stay aligned, and the default.
+var helpFlag = regexp.MustCompile(`(?m)( --(?:help|version) +)(?:help|version) for `)
+
+// spanishFlags translates what cobra and pflag write about each flag: the kind of
+// value, in the same width so that columns stay aligned, the default, and the
+// description of --help and --version. It works on the finished text because
+// registering those flags ahead of cobra changes how it reads the arguments.
 func spanishFlags(usages string) string {
 	usages = flagType.ReplaceAllStringFunc(usages, func(m string) string {
 		if strings.HasSuffix(m, " string") {
@@ -55,14 +59,10 @@ func spanishFlags(usages string) string {
 		}
 		return strings.TrimSuffix(m, "int") + "núm"
 	})
+	usages = helpFlag.ReplaceAllStringFunc(usages, func(m string) string {
+		return strings.NewReplacer("help for", "ayuda de", "version for", "versión de").Replace(m)
+	})
 	return strings.ReplaceAll(usages, " (default ", " (si no lo indica: ")
-}
-
-func addSpanishHelpFlag(cmd *cobra.Command) {
-	cmd.Flags().BoolP("help", "h", false, "ayuda de "+cmd.Name())
-	for _, sub := range cmd.Commands() {
-		addSpanishHelpFlag(sub)
-	}
 }
 
 // usageErrors are the messages cobra and pflag write for a mistyped command.
@@ -70,11 +70,13 @@ var usageErrors = []struct {
 	pattern *regexp.Regexp
 	spanish string
 }{
+	{regexp.MustCompile(`(?s)^unknown command (".*") for "[^"]*"\s+Did you mean this\?\n(.*?)\s*$`), "no existe el comando %s. ¿Quiso decir alguno de estos?\n%s"},
 	{regexp.MustCompile(`^unknown command (".*") for "[^"]*"`), "no existe el comando %s. Use nk --help para ver los comandos"},
 	{regexp.MustCompile(`^accepts (\d+) arg\(s\), received (\d+)$`), "este comando lleva %s dato(s) y recibió %s. Agregue --help para ver cómo se usa"},
 	{regexp.MustCompile(`^accepts at most (\d+) arg\(s\), received (\d+)$`), "este comando lleva máximo %s dato(s) y recibió %s. Agregue --help para ver cómo se usa"},
 	{regexp.MustCompile(`^accepts between (\d+) and (\d+) arg\(s\), received (\d+)$`), "este comando lleva entre %s y %s datos y recibió %s. Agregue --help para ver cómo se usa"},
 	{regexp.MustCompile(`^requires at least (\d+) arg\(s\), only received (\d+)$`), "este comando lleva al menos %s dato(s) y recibió %s. Agregue --help para ver cómo se usa"},
+	{regexp.MustCompile(`^bad flag syntax: (.+)$`), "la opción %s está mal escrita"},
 	{regexp.MustCompile(`^unknown flag: (.+)$`), "no existe la opción %s"},
 	{regexp.MustCompile(`^unknown shorthand flag: '.+' in (.+)$`), "no existe la opción %s"},
 	{regexp.MustCompile(`^flag needs an argument: (?:'.+' in )?(.+)$`), "falta el valor de la opción %s"},

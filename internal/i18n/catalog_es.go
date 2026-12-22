@@ -133,7 +133,7 @@ var spanish = map[string]string{
 	"\nSession Information:":                    "\nVigencia:",
 	"  Logged in: %s\n":                         "  Inició sesión: %s\n",
 	"  Session expires: %s\n":                   "  La sesión vence: %s\n",
-	"  Status: Valid (%d days remaining)\n":     "  Estado: vigente (quedan %d días)\n",
+	"  Status: Valid (%d days remaining)\n":     "  Estado: vigente (días restantes: %d)\n",
 	"  Status: EXPIRED (please login again)":    "  Estado: VENCIDA (inicie sesión otra vez)",
 	"  Session expires: ~1 year from login":     "  La sesión vence: cerca de 1 año después de iniciarla",
 	"  (Re-login to see exact expiration date)": "  (Inicie sesión otra vez para ver la fecha exacta)",
@@ -298,7 +298,7 @@ var spanish = map[string]string{
 	"server error (status %d)":                                "error del servidor (estado %d)",
 	"%s (server error %d)":                                    "%s (error del servidor %d)",
 	"status %d: %s":                                           "estado %d: %s",
-	"invalid --expires value %q. Use a format like 12h or 7d": "el valor %q no sirve para --expires. Escríbalo así: 12h o 7d",
+	"invalid --expires value %q. Use a format like 12h or 7d": "el valor %q no sirve para --expires. Escríbalo en días, por ejemplo 7d",
 	" Loading shares...":                                      " Buscando sus enlaces...",
 	"failed to list shares: %s":                               "no se pudo leer la lista de enlaces: %s",
 	"No shares.":                                              "No tiene enlaces.",
@@ -319,6 +319,11 @@ var spanish = map[string]string{
 	"Share URL:":                                              "Enlace:",
 	"Quick add from clipboard (alias for \"nk a\")":          "Subir el portapapeles (igual que \"nk a\")",
 	"Quick public share (alias for \"nk sh <id> --public\")": "Crear un enlace público (igual que \"nk sh <id> --public\")",
+
+	"text": "texto",
+	"file": "archivo",
+
+	"\nScan to open:": "\nEscanee para abrir:",
 
 	// nk trustyou
 	"Create a link people use to upload files to you from the browser":       "Crear un enlace para que le suban archivos desde el navegador",

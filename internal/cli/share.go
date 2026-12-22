@@ -369,7 +369,7 @@ func runShareList(cmd *cobra.Command, args []string) error {
 		if sh.ExpiresAt > 0 {
 			expiry = util.FormatExpiry(sh.ExpiresAt)
 		}
-		table.Append([]string{sh.ShareID, sh.Type, views, util.Truncate(label, 24), expiry, sh.ShareURL})
+		table.Append([]string{sh.ShareID, sharedType(sh.Type), views, util.Truncate(label, 24), expiry, sh.ShareURL})
 	}
 	table.Render()
 
@@ -379,6 +379,17 @@ func runShareList(cmd *cobra.Command, args []string) error {
 	}
 	fmt.Printf(i18n.T("\nTotal: %d shares\n"), len(result.Shares))
 	return nil
+}
+
+// sharedType names what was shared; the server sends it in English.
+func sharedType(t string) string {
+	switch t {
+	case "text":
+		return i18n.T("text")
+	case "file":
+		return i18n.T("file")
+	}
+	return t
 }
 
 func displayShareSuccess(share shareData) {
