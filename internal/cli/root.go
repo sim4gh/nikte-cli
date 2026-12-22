@@ -49,6 +49,7 @@ func init() {
 	addShortcutCommands()
 	addWaCommands()
 	addLinkCommands()
+	addUsersCommand()
 
 	// Custom root help with tree structure and inline aliases
 	defaultHelp := rootCmd.HelpFunc()
@@ -107,6 +108,7 @@ Commands:
     └ p <id>                  Quick public share shortcut
   trustyou                    Create a link for browser file uploads
   u, update <id> <file>       Replace item content (same ID and share URL)
+  users                       List the accounts registered in nikte (owner only)
   wa                          WhatsApp messaging commands
     ├ link                    Link WhatsApp (scan QR code)
     ├ send <number> [msg]     Send a WhatsApp message
