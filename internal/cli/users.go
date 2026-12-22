@@ -90,7 +90,11 @@ func printUsers(w io.Writer, users []userAccount) {
 		if t, err := time.Parse(time.RFC3339, u.CreatedAt); err == nil {
 			created = t.Local().Format("Jan 2, 2006")
 		}
-		table.Append([]string{u.Email, status, access, created})
+		email := u.Email
+		if email == "" {
+			email = "(no email)"
+		}
+		table.Append([]string{email, status, access, created})
 	}
 	table.Render()
 	fmt.Fprintf(w, "\nTotal: %d users\n", len(users))

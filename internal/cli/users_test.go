@@ -4,9 +4,14 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPrintUsers(t *testing.T) {
+	local := time.Local
+	time.Local = time.UTC
+	t.Cleanup(func() { time.Local = local })
+
 	var out bytes.Buffer
 	printUsers(&out, []userAccount{
 		{Email: "a@example.com", Status: "CONFIRMED", Enabled: true, HasAccess: true, CreatedAt: "2026-06-08T18:26:33.198Z"},
