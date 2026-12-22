@@ -38,7 +38,7 @@ func TestAddRejectsMistakesBeforeUploading(t *testing.T) {
 		addEncrypt = true
 		err := runAdd(nil, []string{secret})
 		addEncrypt = false
-		if err == nil || strings.Contains(err.Error(), secret) {
+		if err == nil || strings.Contains(err.Error(), filepath.Base(secret)) {
 			t.Errorf("a secret must be rejected without being printed, got %v", err)
 		}
 	}
