@@ -1,33 +1,35 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"golang.org/x/term"
 )
 
 // promptPassphrase reads a hidden passphrase from the terminal. When confirm is
 // true it asks a second time and verifies the two entries match.
 func promptPassphrase(confirm bool) (string, error) {
-	fmt.Fprint(os.Stderr, "Passphrase: ")
+	fmt.Fprint(os.Stderr, i18n.T("Passphrase: "))
 	pass, err := term.ReadPassword(int(os.Stdin.Fd()))
 	fmt.Fprintln(os.Stderr)
 	if err != nil {
-		return "", fmt.Errorf("failed to read passphrase: %w", err)
+		return "", fmt.Errorf(i18n.T("failed to read passphrase: %w"), err)
 	}
 	if len(pass) == 0 {
-		return "", fmt.Errorf("passphrase cannot be empty")
+		return "", errors.New(i18n.T("passphrase cannot be empty"))
 	}
 	if confirm {
-		fmt.Fprint(os.Stderr, "Confirm passphrase: ")
+		fmt.Fprint(os.Stderr, i18n.T("Confirm passphrase: "))
 		again, err := term.ReadPassword(int(os.Stdin.Fd()))
 		fmt.Fprintln(os.Stderr)
 		if err != nil {
-			return "", fmt.Errorf("failed to read passphrase: %w", err)
+			return "", fmt.Errorf(i18n.T("failed to read passphrase: %w"), err)
 		}
 		if string(pass) != string(again) {
-			return "", fmt.Errorf("passphrases do not match")
+			return "", errors.New(i18n.T("passphrases do not match"))
 		}
 	}
 	return string(pass), nil

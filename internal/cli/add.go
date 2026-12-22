@@ -16,6 +16,7 @@ import (
 	"github.com/briandowns/spinner"
 	"github.com/sim4gh/nikte-cli/internal/api"
 	"github.com/sim4gh/nikte-cli/internal/crypto"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"github.com/sim4gh/nikte-cli/internal/platform"
 	"github.com/sim4gh/nikte-cli/internal/upload"
 	"github.com/sim4gh/nikte-cli/internal/util"
@@ -48,8 +49,8 @@ const (
 func addAddCommand() {
 	addCmd := &cobra.Command{
 		Use:   "a [input]",
-		Short: "Add item from clipboard, screenshot, file, or text",
-		Long: `Add item from clipboard, screenshot, file, or text
+		Short: i18n.T("Add item from clipboard, screenshot, file, or text"),
+		Long: i18n.L(`Add item from clipboard, screenshot, file, or text
 
 Examples:
   nk a                        Add from clipboard (text or image)
@@ -59,27 +60,37 @@ Examples:
     ├ document.pdf             Add file from path
     ├ "Hello world"            Add text content
     ├ --permanent              Add with no expiration
-    └ photo.jpg --public       Add and share`,
+    └ photo.jpg --public       Add and share`, `Subir desde el portapapeles, una captura, un archivo o un texto
+
+Ejemplos:
+  nk a                        Subir el portapapeles (texto o imagen)
+    ├ sc                       Tomar una captura (macOS)
+    ├ sc --watch               Capturas continuas
+    ├ sc --watch 5             Una captura cada 5 segundos
+    ├ documento.pdf            Subir un archivo
+    ├ "Hola mundo"             Subir un texto
+    ├ --permanent              Subir sin vencimiento
+    └ foto.jpg --public        Subir y compartir`),
 		Aliases: []string{"add"},
 		Args:    maxOneInput,
 		RunE:    runAdd,
 	}
 
-	addCmd.Flags().BoolVar(&addPermanent, "permanent", false, "Keep forever (default: 24h TTL)")
-	addCmd.Flags().StringVar(&addTTL, "ttl", defaultTTL, "Custom TTL (e.g., 1h, 7d)")
-	addCmd.Flags().BoolVarP(&addPublic, "public", "p", false, "Create public share on add (Pro)")
-	addCmd.Flags().StringVar(&addPassword, "password", "", "Password-protected share (Pro)")
-	addCmd.Flags().StringVar(&addTitle, "title", "", "Share title for social previews (with --public)")
-	addCmd.Flags().StringVar(&addDesc, "desc", "", "Share description for social previews (with --public)")
-	addCmd.Flags().BoolVarP(&addWindow, "window", "w", false, "Capture specific window (for screenshot)")
-	addCmd.Flags().BoolVarP(&addFullscreen, "fullscreen", "f", false, "Capture full screen (for screenshot)")
-	addCmd.Flags().StringVar(&addWatch, "watch", "", "Continuous screenshot mode (optional: interval in seconds)")
-	addCmd.Flags().BoolVar(&addQR, "qr", false, "Print a scannable QR code of the share URL (with --public/--password)")
-	addCmd.Flags().IntVar(&addMaxViews, "max-views", 0, "Burn-after-read: delete the share after N views (with --public/--password)")
-	addCmd.Flags().BoolVarP(&addEncrypt, "encrypt", "e", false, "Encrypt client-side before upload (zero-knowledge; server never sees plaintext)")
-	addCmd.Flags().StringVar(&addEncPass, "enc-pass", "", "Encryption passphrase (else prompt or NIKTE_PASSPHRASE)")
+	addCmd.Flags().BoolVar(&addPermanent, "permanent", false, i18n.T("Keep forever (default: 24h TTL)"))
+	addCmd.Flags().StringVar(&addTTL, "ttl", defaultTTL, i18n.T("Custom TTL (e.g., 1h, 7d)"))
+	addCmd.Flags().BoolVarP(&addPublic, "public", "p", false, i18n.T("Create public share on add (Pro)"))
+	addCmd.Flags().StringVar(&addPassword, "password", "", i18n.T("Password-protected share (Pro)"))
+	addCmd.Flags().StringVar(&addTitle, "title", "", i18n.T("Share title for social previews (with --public)"))
+	addCmd.Flags().StringVar(&addDesc, "desc", "", i18n.T("Share description for social previews (with --public)"))
+	addCmd.Flags().BoolVarP(&addWindow, "window", "w", false, i18n.T("Capture specific window (for screenshot)"))
+	addCmd.Flags().BoolVarP(&addFullscreen, "fullscreen", "f", false, i18n.T("Capture full screen (for screenshot)"))
+	addCmd.Flags().StringVar(&addWatch, "watch", "", i18n.T("Continuous screenshot mode (optional: interval in seconds)"))
+	addCmd.Flags().BoolVar(&addQR, "qr", false, i18n.T("Print a scannable QR code of the share URL (with --public/--password)"))
+	addCmd.Flags().IntVar(&addMaxViews, "max-views", 0, i18n.T("Burn-after-read: delete the share after N views (with --public/--password)"))
+	addCmd.Flags().BoolVarP(&addEncrypt, "encrypt", "e", false, i18n.T("Encrypt client-side before upload (zero-knowledge; server never sees plaintext)"))
+	addCmd.Flags().StringVar(&addEncPass, "enc-pass", "", i18n.T("Encryption passphrase (else prompt or NIKTE_PASSPHRASE)"))
 
-	addCmd.Flags().BoolVar(&addAsText, "text", false, "Treat the input as text even if it looks like a file path")
+	addCmd.Flags().BoolVar(&addAsText, "text", false, i18n.T("Treat the input as text even if it looks like a file path"))
 
 	rootCmd.AddCommand(addCmd)
 }
@@ -91,7 +102,7 @@ func runAdd(cmd *cobra.Command, args []string) error {
 		// An empty argument is usually an unset variable, not a request to
 		// upload (or publish) whatever is in the clipboard.
 		if strings.TrimSpace(input) == "" {
-			return fmt.Errorf("the input is empty. To add the clipboard, use nk a without arguments")
+			return errors.New(i18n.T("the input is empty. To add the clipboard, use nk a without arguments"))
 		}
 	}
 
@@ -103,7 +114,7 @@ func runAdd(cmd *cobra.Command, args []string) error {
 
 	if addAsText {
 		if input == "" {
-			return fmt.Errorf("--text needs the text to add. Usage: nk a --text \"content\"")
+			return errors.New(i18n.T("--text needs the text to add. Usage: nk a --text \"content\""))
 		}
 		return handleTextContent(input, s)
 	}
@@ -119,18 +130,18 @@ func runAdd(cmd *cobra.Command, args []string) error {
 		switch {
 		case err == nil && fileInfo.IsDir() && addEncrypt:
 			// The input may be the secret itself: do not print it.
-			return fmt.Errorf("the input is a folder. Compress it first and upload the .zip. If it is text, add --text")
+			return errors.New(i18n.T("the input is a folder. Compress it first and upload the .zip. If it is text, add --text"))
 		case err == nil && fileInfo.IsDir():
-			return fmt.Errorf("%q is a folder. Compress it first and upload the .zip", input)
+			return fmt.Errorf(i18n.T("%q is a folder. Compress it first and upload the .zip"), input)
 		case err == nil:
 			return handleFileUpload(input, s)
 		case looksLikePath(input) && addEncrypt:
 			// The input may be the secret itself: do not print it.
-			return fmt.Errorf("the input looks like a file path, but no such file exists. If it is text, add --text")
+			return errors.New(i18n.T("the input looks like a file path, but no such file exists. If it is text, add --text"))
 		case looksLikePath(input) && !errors.Is(err, os.ErrNotExist):
-			return fmt.Errorf("cannot read the file: %w", err)
+			return fmt.Errorf(i18n.T("cannot read the file: %w"), err)
 		case looksLikePath(input):
-			return fmt.Errorf("file %q not found. To add it as text, use: nk a --text %q", input, input)
+			return fmt.Errorf(i18n.T("file %q not found. To add it as text, use: nk a --text %q"), input, input)
 		}
 	}
 
@@ -181,11 +192,11 @@ func handleFileUpload(filePath string, s *spinner.Spinner) error {
 	}
 
 	if fileInfo.Size() == 0 {
-		return fmt.Errorf("cannot upload empty file")
+		return errors.New(i18n.T("cannot upload empty file"))
 	}
 
 	if fileInfo.Size() > maxFileSizeBytes {
-		return fmt.Errorf("file too large. Maximum size is 10GB, file is %s", util.FormatBytes(fileInfo.Size()))
+		return fmt.Errorf(i18n.T("file too large. Maximum size is 10GB, file is %s"), util.FormatBytes(fileInfo.Size()))
 	}
 
 	file, err := os.Open(filePath)
@@ -207,7 +218,7 @@ func checkUnchanged(file *os.File, before os.FileInfo) error {
 		return err
 	}
 	if now.Size() != before.Size() || !now.ModTime().Equal(before.ModTime()) {
-		return fmt.Errorf("the file changed while it was being uploaded. Nothing was saved; try again")
+		return errors.New(i18n.T("the file changed while it was being uploaded. Nothing was saved; try again"))
 	}
 	return nil
 }
@@ -217,9 +228,9 @@ func checkUnchanged(file *os.File, before os.FileInfo) error {
 func uploadContent(filename, contentType string, src io.ReaderAt, fileSize int64, s *spinner.Spinner, verify func() error) error {
 	ttlSeconds := calculateTTL(true)
 
-	fmt.Printf("File: %s\n", filename)
-	fmt.Printf("Size: %s\n", util.FormatBytes(fileSize))
-	fmt.Printf("Type: %s\n", contentType)
+	fmt.Printf(i18n.T("File: %s\n"), filename)
+	fmt.Printf(i18n.T("Size: %s\n"), util.FormatBytes(fileSize))
+	fmt.Printf(i18n.T("Type: %s\n"), contentType)
 
 	// Client-side encryption: encrypt the bytes before upload. The ciphertext is
 	// self-describing and the filename is marked so `nk g` can decrypt it back.
@@ -234,17 +245,17 @@ func uploadContent(filename, contentType string, src io.ReaderAt, fileSize int64
 		}
 		enc, err := crypto.EncryptBytes(pass, fileData)
 		if err != nil {
-			return fmt.Errorf("encryption failed: %w", err)
+			return fmt.Errorf(i18n.T("encryption failed: %w"), err)
 		}
 		src = bytes.NewReader(enc)
 		filename += crypto.FileSuffix
 		contentType = "application/octet-stream"
 		fileSize = int64(len(enc))
-		fmt.Printf("Encrypted: %s (%s)\n", filename, util.FormatBytes(fileSize))
+		fmt.Printf(i18n.T("Encrypted: %s (%s)\n"), filename, util.FormatBytes(fileSize))
 	}
 
 	// Initialize multipart upload
-	s.Suffix = " Initializing upload..."
+	s.Suffix = i18n.T(" Initializing upload...")
 	s.Start()
 
 	initBody := map[string]interface{}{
@@ -266,7 +277,7 @@ func uploadContent(filename, contentType string, src io.ReaderAt, fileSize int64
 
 	if resp.StatusCode != 201 {
 		s.Stop()
-		return fmt.Errorf("failed to initialize upload: %s", resp.GetString("message"))
+		return fmt.Errorf(i18n.T("failed to initialize upload: %s"), resp.GetString("message"))
 	}
 
 	var initResp struct {
@@ -284,7 +295,7 @@ func uploadContent(filename, contentType string, src io.ReaderAt, fileSize int64
 	}
 
 	s.Stop()
-	fmt.Printf("Upload initialized (ID: %s)\n", initResp.ShortID)
+	fmt.Printf(i18n.T("Upload initialized (ID: %s)\n"), initResp.ShortID)
 
 	// Convert presigned URLs to upload.PresignedURL type
 	presignedUrls := make([]upload.PresignedURL, len(initResp.PresignedUrls))
@@ -297,12 +308,12 @@ func uploadContent(filename, contentType string, src io.ReaderAt, fileSize int64
 
 	// Upload parts
 	totalParts := len(presignedUrls)
-	s.Suffix = fmt.Sprintf(" Uploading 0/%d parts...", totalParts)
+	s.Suffix = fmt.Sprintf(i18n.T(" Uploading 0/%d parts..."), totalParts)
 	s.Start()
 
 	completedParts, err := upload.UploadParts(presignedUrls, src, fileSize, initResp.PartSize, func(completed, total int, completedBytes, totalBytes int64) {
 		progress := util.CreateProgressBar(completedBytes, totalBytes, 30)
-		s.Suffix = fmt.Sprintf(" Uploading %d/%d parts... %s %s/%s", completed, total, progress, util.FormatBytes(completedBytes), util.FormatBytes(totalBytes))
+		s.Suffix = fmt.Sprintf(i18n.T(" Uploading %d/%d parts... %s %s/%s"), completed, total, progress, util.FormatBytes(completedBytes), util.FormatBytes(totalBytes))
 	})
 	if err != nil {
 		s.Stop()
@@ -310,14 +321,14 @@ func uploadContent(filename, contentType string, src io.ReaderAt, fileSize int64
 	}
 
 	s.Stop()
-	fmt.Printf("Uploaded %d parts\n", totalParts)
+	fmt.Printf(i18n.T("Uploaded %d parts\n"), totalParts)
 
 	if err := verify(); err != nil {
 		return err
 	}
 
 	// Complete multipart upload
-	s.Suffix = " Finalizing upload..."
+	s.Suffix = i18n.T(" Finalizing upload...")
 	s.Start()
 
 	completeResp, err := api.Post("/shorts/file/complete", map[string]interface{}{
@@ -331,17 +342,17 @@ func uploadContent(filename, contentType string, src io.ReaderAt, fileSize int64
 
 	if completeResp.StatusCode != 200 {
 		s.Stop()
-		return fmt.Errorf("failed to complete upload: %s", completeResp.GetString("message"))
+		return fmt.Errorf(i18n.T("failed to complete upload: %s"), completeResp.GetString("message"))
 	}
 
 	s.Stop()
-	fmt.Println("Upload complete!")
+	fmt.Println(i18n.T("Upload complete!"))
 	fmt.Println()
 	fmt.Printf("ID: %s\n", initResp.ShortID)
 	if initResp.ExpiresAt > 0 {
-		fmt.Printf("Expires: %s\n", util.FormatExpiryTime(initResp.ExpiresAt))
+		fmt.Printf(i18n.T("Expires: %s\n"), util.FormatExpiryTime(initResp.ExpiresAt))
 	} else {
-		fmt.Println("Expires: never (permanent)")
+		fmt.Println(i18n.T("Expires: never (permanent)"))
 	}
 
 	// Copy ID to clipboard
@@ -358,18 +369,18 @@ func uploadContent(filename, contentType string, src io.ReaderAt, fileSize int64
 func handleTextContent(content string, s *spinner.Spinner) error {
 	contentBytes := len(content)
 	if contentBytes > maxTextSizeBytes {
-		return fmt.Errorf("content exceeds maximum size of %dKB (current: %.2fKB)",
+		return fmt.Errorf(i18n.T("content exceeds maximum size of %dKB (current: %.2fKB)"),
 			maxTextSizeBytes/1024, float64(contentBytes)/1024)
 	}
 
-	s.Suffix = " Creating item..."
+	s.Suffix = i18n.T(" Creating item...")
 	s.Start()
 
 	return uploadTextContent(content, s)
 }
 
 func handleClipboard(s *spinner.Spinner) error {
-	s.Suffix = " Reading clipboard..."
+	s.Suffix = i18n.T(" Reading clipboard...")
 	s.Start()
 
 	// Check for image first (macOS only)
@@ -378,9 +389,9 @@ func handleClipboard(s *spinner.Spinner) error {
 			imageData, err := platform.GetClipboardImage()
 			if err == nil && imageData != nil {
 				s.Stop()
-				fmt.Println("Clipboard image read successfully")
+				fmt.Println(i18n.T("Clipboard image read successfully"))
 				uploadSpinner := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-				uploadSpinner.Suffix = " Uploading image..."
+				uploadSpinner.Suffix = i18n.T(" Uploading image...")
 				uploadSpinner.Start()
 				return uploadImage(imageData, uploadSpinner, "clipboard")
 			}
@@ -391,19 +402,19 @@ func handleClipboard(s *spinner.Spinner) error {
 	text, err := clipboard.ReadAll()
 	if err != nil {
 		s.Stop()
-		return fmt.Errorf("failed to read clipboard: %w", err)
+		return fmt.Errorf(i18n.T("failed to read clipboard: %w"), err)
 	}
 
 	if text == "" {
 		s.Stop()
-		return fmt.Errorf("clipboard is empty. Hint: Copy some text or an image to clipboard first")
+		return errors.New(i18n.T("clipboard is empty. Hint: Copy some text or an image to clipboard first"))
 	}
 
 	s.Stop()
-	fmt.Println("Clipboard content read successfully")
+	fmt.Println(i18n.T("Clipboard content read successfully"))
 
 	createSpinner := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	createSpinner.Suffix = " Creating item..."
+	createSpinner.Suffix = i18n.T(" Creating item...")
 	createSpinner.Start()
 
 	return uploadTextContent(text, createSpinner)
@@ -420,7 +431,7 @@ func uploadTextContent(content string, s *spinner.Spinner) error {
 		}
 		enc, err := crypto.EncryptText(pass, content)
 		if err != nil {
-			return fmt.Errorf("encryption failed: %w", err)
+			return fmt.Errorf(i18n.T("encryption failed: %w"), err)
 		}
 		content = enc
 		s.Start()
@@ -446,7 +457,7 @@ func uploadTextContent(content string, s *spinner.Spinner) error {
 	s.Stop()
 
 	if resp.StatusCode == 201 {
-		fmt.Println("Item created successfully")
+		fmt.Println(i18n.T("Item created successfully"))
 
 		var result struct {
 			ShortID   string `json:"shortId"`
@@ -458,9 +469,9 @@ func uploadTextContent(content string, s *spinner.Spinner) error {
 
 		fmt.Printf("\nID: %s\n", result.ShortID)
 		if result.ExpiresAt > 0 {
-			fmt.Printf("Expires: %s\n", util.FormatExpiryTime(result.ExpiresAt))
+			fmt.Printf(i18n.T("Expires: %s\n"), util.FormatExpiryTime(result.ExpiresAt))
 		} else {
-			fmt.Println("Expires: never (permanent)")
+			fmt.Println(i18n.T("Expires: never (permanent)"))
 		}
 
 		copyToClipboard(result.ShortID, "ID")
@@ -474,10 +485,10 @@ func uploadTextContent(content string, s *spinner.Spinner) error {
 	}
 
 	if resp.StatusCode == 413 {
-		return fmt.Errorf("content too large: %s", resp.GetString("message"))
+		return fmt.Errorf(i18n.T("content too large: %s"), resp.GetString("message"))
 	}
 
-	return fmt.Errorf("failed to create item: %s", resp.GetString("message"))
+	return fmt.Errorf(i18n.T("failed to create item: %s"), resp.GetString("message"))
 }
 
 func uploadImage(imageData []byte, s *spinner.Spinner, source string) error {
@@ -512,7 +523,7 @@ func uploadImage(imageData []byte, s *spinner.Spinner, source string) error {
 	s.Stop()
 
 	if resp.StatusCode == 201 {
-		fmt.Println("Image uploaded successfully")
+		fmt.Println(i18n.T("Image uploaded successfully"))
 
 		var result struct {
 			ScreenshotID string `json:"screenshotId"`
@@ -532,7 +543,7 @@ func uploadImage(imageData []byte, s *spinner.Spinner, source string) error {
 				fmt.Printf("\nID: %s\n", result.ScreenshotID)
 				fmt.Printf("URL: %s\n", urlResult.DownloadURL)
 				if result.ExpiresAt > 0 {
-					fmt.Printf("Expires: %s\n", util.FormatExpiryTime(result.ExpiresAt))
+					fmt.Printf(i18n.T("Expires: %s\n"), util.FormatExpiryTime(result.ExpiresAt))
 				}
 
 				copyToClipboard(urlResult.DownloadURL, "URL")
@@ -540,7 +551,7 @@ func uploadImage(imageData []byte, s *spinner.Spinner, source string) error {
 		} else {
 			fmt.Printf("\nID: %s\n", result.ScreenshotID)
 			if result.ExpiresAt > 0 {
-				fmt.Printf("Expires: %s\n", util.FormatExpiryTime(result.ExpiresAt))
+				fmt.Printf(i18n.T("Expires: %s\n"), util.FormatExpiryTime(result.ExpiresAt))
 			}
 		}
 
@@ -548,10 +559,10 @@ func uploadImage(imageData []byte, s *spinner.Spinner, source string) error {
 	}
 
 	if resp.StatusCode == 413 {
-		return fmt.Errorf("image too large: %s", resp.GetString("message"))
+		return fmt.Errorf(i18n.T("image too large: %s"), resp.GetString("message"))
 	}
 
-	return fmt.Errorf("failed to upload image: %s", resp.GetString("message"))
+	return fmt.Errorf(i18n.T("failed to upload image: %s"), resp.GetString("message"))
 }
 
 func uploadImageAsFile(imageData []byte, source string) error {
@@ -563,7 +574,7 @@ func uploadImageAsFile(imageData []byte, source string) error {
 // maxOneInput rejects extra arguments instead of silently ignoring them.
 func maxOneInput(cmd *cobra.Command, args []string) error {
 	if len(args) > 1 {
-		return fmt.Errorf("only one item can be added at a time, got %d. Quote text that has spaces, or compress several files into a .zip", len(args))
+		return fmt.Errorf(i18n.T("only one item can be added at a time, got %d. Quote text that has spaces, or compress several files into a .zip"), len(args))
 	}
 	return nil
 }
@@ -595,12 +606,12 @@ func validateAddFlags() error {
 	// encrypted item would only expose unusable ciphertext to the recipient (it's
 	// not their account, so they can't `nk g` to decrypt). Refuse the combination.
 	if addEncrypt && (addPublic || addPassword != "") {
-		return fmt.Errorf(`--encrypt cannot be combined with --public/--password
+		return errors.New(i18n.T(`--encrypt cannot be combined with --public/--password
 
 Encrypted items are private (only you can decrypt them with your passphrase).
 To share a secret, use a password-protected or burn-after-read share instead:
   nk a "secret" --public --max-views 1
-  nk sh <id> --password <pw>`)
+  nk sh <id> --password <pw>`))
 	}
 
 	return validateAddTTL()
@@ -608,7 +619,7 @@ To share a secret, use a password-protected or burn-after-read share instead:
 
 func validateAddTTL() error {
 	if _, err := util.ParseTTL(addTTL); err != nil {
-		return fmt.Errorf("invalid --ttl value %q: %w", addTTL, err)
+		return fmt.Errorf(i18n.T("invalid --ttl value %q: %w"), addTTL, err)
 	}
 	return nil
 }
@@ -644,9 +655,9 @@ func calculateTTL(isFile bool) int {
 }
 
 func createShare(itemID, itemType string) error {
-	fmt.Println("\nCreating share link...")
+	fmt.Println(i18n.T("\nCreating share link..."))
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = " Creating share..."
+	s.Suffix = i18n.T(" Creating share...")
 	s.Start()
 
 	endpoint := fmt.Sprintf("/shorts/%s/share", itemID)
@@ -674,13 +685,13 @@ func createShare(itemID, itemType string) error {
 	resp, err := api.Post(endpoint, body)
 	if err != nil {
 		s.Stop()
-		return fmt.Errorf("failed to create share: %w", err)
+		return fmt.Errorf(i18n.T("failed to create share: %w"), err)
 	}
 
 	s.Stop()
 
 	if resp.StatusCode == 200 || resp.StatusCode == 201 {
-		fmt.Println("Share link created!")
+		fmt.Println(i18n.T("Share link created!"))
 
 		var shareResult struct {
 			ShareURL string `json:"shareUrl"`
@@ -692,8 +703,8 @@ func createShare(itemID, itemType string) error {
 				shareURL = shareResult.URL
 			}
 			if shareURL != "" {
-				fmt.Printf("\nShare URL: %s\n", shareURL)
-				copyToClipboard(shareURL, "Share URL")
+				fmt.Printf(i18n.T("\nShare URL: %s\n"), shareURL)
+				copyToClipboard(shareURL, i18n.T("Share URL"))
 				if addQR {
 					printQR(shareURL)
 				}
@@ -702,11 +713,11 @@ func createShare(itemID, itemType string) error {
 		return nil
 	}
 
-	return fmt.Errorf("failed to create share: %s", resp.GetString("message"))
+	return fmt.Errorf(i18n.T("failed to create share: %s"), resp.GetString("message"))
 }
 
 func copyToClipboard(text, label string) {
 	if err := clipboard.WriteAll(text); err == nil {
-		fmt.Printf("\n(%s copied to clipboard)\n", label)
+		fmt.Printf(i18n.T("\n(%s copied to clipboard)\n"), label)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/sim4gh/nikte-cli/internal/api"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -13,7 +14,7 @@ func addHealthCommand() {
 
 var healthCmd = &cobra.Command{
 	Use:   "health",
-	Short: "Check system health status",
+	Short: i18n.T("Check system health status"),
 	RunE:  runHealth,
 }
 
@@ -24,7 +25,7 @@ func runHealth(cmd *cobra.Command, args []string) error {
 	}
 
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("health check failed with status %d", resp.StatusCode)
+		return fmt.Errorf(i18n.T("health check failed with status %d"), resp.StatusCode)
 	}
 
 	var health struct {
@@ -34,12 +35,23 @@ func runHealth(cmd *cobra.Command, args []string) error {
 	}
 
 	if err := resp.Unmarshal(&health); err != nil {
-		return fmt.Errorf("failed to parse health response: %w", err)
+		return fmt.Errorf(i18n.T("failed to parse health response: %w"), err)
 	}
 
-	fmt.Printf("Status: %s\n", health.Status)
-	fmt.Printf("Message: %s\n", health.Message)
-	fmt.Printf("Timestamp: %s\n", health.Timestamp)
+	fmt.Printf(i18n.T("Status: %s\n"), healthText(health.Status))
+	fmt.Printf(i18n.T("Message: %s\n"), healthText(health.Message))
+	fmt.Printf(i18n.T("Timestamp: %s\n"), health.Timestamp)
 
 	return nil
+}
+
+// healthText translates the two values the backend sends when all is well.
+func healthText(s string) string {
+	switch s {
+	case "healthy":
+		return i18n.T("healthy")
+	case "All systems operational":
+		return i18n.T("All systems operational")
+	}
+	return s
 }

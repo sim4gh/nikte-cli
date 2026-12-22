@@ -13,6 +13,7 @@ import (
 	"github.com/briandowns/spinner"
 	"github.com/sim4gh/nikte-cli/internal/api"
 	"github.com/sim4gh/nikte-cli/internal/crypto"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"github.com/sim4gh/nikte-cli/internal/util"
 	"github.com/spf13/cobra"
 )
@@ -27,23 +28,29 @@ var (
 func addGetCommand() {
 	getCmd := &cobra.Command{
 		Use:   "g <id>",
-		Short: "Get/download item by ID",
-		Long: `Get/download item by ID
+		Short: i18n.T("Get/download item by ID"),
+		Long: i18n.L(`Get/download item by ID
 
 Examples:
   nk g <id>                   Download item to current directory
     ├ --url                    Get download URL only
     ├ --copy                   Copy download URL to clipboard
-    └ -o ~/Downloads           Save to specific directory`,
+    └ -o ~/Downloads           Save to specific directory`, `Ver o descargar un elemento por su ID
+
+Ejemplos:
+  nk g <id>                   Descargar en la carpeta actual
+    ├ --url                    Ver sólo el enlace de descarga
+    ├ --copy                   Copiar el enlace de descarga
+    └ -o ~/Downloads           Guardar en otra carpeta`),
 		Aliases: []string{"get"},
 		Args:    cobra.ExactArgs(1),
 		RunE:    runGet,
 	}
 
-	getCmd.Flags().StringVarP(&getOutput, "output", "o", "", "Save to specific directory")
-	getCmd.Flags().BoolVar(&getURL, "url", false, "Get URL only (do not download)")
-	getCmd.Flags().BoolVarP(&getCopy, "copy", "c", false, "Copy download URL to clipboard (do not download)")
-	getCmd.Flags().StringVar(&getEncPass, "enc-pass", "", "Passphrase to decrypt an encrypted item (else prompt or NIKTE_PASSPHRASE)")
+	getCmd.Flags().StringVarP(&getOutput, "output", "o", "", i18n.T("Save to specific directory"))
+	getCmd.Flags().BoolVar(&getURL, "url", false, i18n.T("Get URL only (do not download)"))
+	getCmd.Flags().BoolVarP(&getCopy, "copy", "c", false, i18n.T("Copy download URL to clipboard (do not download)"))
+	getCmd.Flags().StringVar(&getEncPass, "enc-pass", "", i18n.T("Passphrase to decrypt an encrypted item (else prompt or NIKTE_PASSPHRASE)"))
 
 	rootCmd.AddCommand(getCmd)
 }
@@ -51,7 +58,7 @@ Examples:
 func runGet(cmd *cobra.Command, args []string) error {
 	id := args[0]
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = " Fetching item..."
+	s.Suffix = i18n.T(" Fetching item...")
 	s.Start()
 
 	// Try as short first (most common)
@@ -60,20 +67,20 @@ func runGet(cmd *cobra.Command, args []string) error {
 	}
 
 	// Try as screenshot
-	s.Suffix = " Trying as screenshot..."
+	s.Suffix = i18n.T(" Trying as screenshot...")
 	if found, err := getAsScreenshot(id, s); found || err != nil {
 		return err
 	}
 
 	// Try as file (Pro)
-	s.Suffix = " Trying as file..."
+	s.Suffix = i18n.T(" Trying as file...")
 	if found, err := getAsFile(id, s); found || err != nil {
 		return err
 	}
 
 	// Not found anywhere
 	s.Stop()
-	return fmt.Errorf("no item found with ID %q. The item may have expired or never existed", id)
+	return fmt.Errorf(i18n.T("no item found with ID %q. The item may have expired or never existed"), id)
 }
 
 func getAsShort(id string, s *spinner.Spinner) (bool, error) {
@@ -88,7 +95,7 @@ func getAsShort(id string, s *spinner.Spinner) (bool, error) {
 	}
 
 	s.Stop()
-	fmt.Println("Item fetched successfully")
+	fmt.Println(i18n.T("Item fetched successfully"))
 
 	var result struct {
 		Type        string `json:"type"`
@@ -107,22 +114,22 @@ func getAsShort(id string, s *spinner.Spinner) (bool, error) {
 	fmt.Println()
 	fmt.Println(strings.Repeat("=", 60))
 	fmt.Printf("ID: %s\n", id)
-	fmt.Printf("Type: %s\n", capitalize(result.Type))
+	fmt.Printf(i18n.T("Type: %s\n"), typeLabel(result.Type))
 	if result.CreatedAt != "" {
-		fmt.Printf("Created: %s\n", result.CreatedAt)
+		fmt.Printf(i18n.T("Created: %s\n"), result.CreatedAt)
 	}
 	if result.ExpiresAt > 0 {
-		fmt.Printf("Expires: %s\n", util.FormatExpiryTime(result.ExpiresAt))
-		fmt.Printf("Expires At: %s\n", time.Unix(result.ExpiresAt, 0).Format(time.RFC3339))
+		fmt.Printf(i18n.T("Expires: %s\n"), util.FormatExpiryTime(result.ExpiresAt))
+		fmt.Printf(i18n.T("Expires At: %s\n"), time.Unix(result.ExpiresAt, 0).Format(time.RFC3339))
 	}
 	fmt.Println(strings.Repeat("=", 60))
 
 	// Handle file type
 	if result.Type == "file" {
 		fmt.Println()
-		fmt.Printf("Filename: %s\n", result.Filename)
-		fmt.Printf("Size: %s\n", util.FormatBytes(result.FileSize))
-		fmt.Printf("Content-Type: %s\n", result.ContentType)
+		fmt.Printf(i18n.T("Filename: %s\n"), result.Filename)
+		fmt.Printf(i18n.T("Size: %s\n"), util.FormatBytes(result.FileSize))
+		fmt.Printf(i18n.T("Content-Type: %s\n"), result.ContentType)
 		fmt.Println()
 
 		return true, handleFileDownload(result.DownloadURL, result.Filename)
@@ -131,7 +138,7 @@ func getAsShort(id string, s *spinner.Spinner) (bool, error) {
 	// Handle text type — transparently decrypt client-side encrypted shorts.
 	content := result.Content
 	if crypto.IsEncryptedText(content) {
-		fmt.Println("\nThis item is encrypted.")
+		fmt.Println(i18n.T("\nThis item is encrypted."))
 		pass, err := resolvePassphrase(getEncPass, false)
 		if err != nil {
 			return true, err
@@ -149,7 +156,7 @@ func getAsShort(id string, s *spinner.Spinner) (bool, error) {
 
 	// Copy content to clipboard
 	if err := clipboard.WriteAll(content); err == nil {
-		fmt.Println("(Content copied to clipboard)")
+		fmt.Println(i18n.T("(Content copied to clipboard)"))
 	}
 
 	return true, nil
@@ -167,7 +174,7 @@ func getAsScreenshot(id string, s *spinner.Spinner) (bool, error) {
 	}
 
 	s.Stop()
-	fmt.Println("Screenshot fetched successfully")
+	fmt.Println(i18n.T("Screenshot fetched successfully"))
 
 	var result struct {
 		DownloadURL string `json:"downloadUrl"`
@@ -181,9 +188,9 @@ func getAsScreenshot(id string, s *spinner.Spinner) (bool, error) {
 	fmt.Println()
 	fmt.Println(strings.Repeat("=", 60))
 	fmt.Printf("ID: %s\n", id)
-	fmt.Println("Type: Screenshot")
+	fmt.Println(i18n.T("Type: Screenshot"))
 	if result.ExpiresAt > 0 {
-		fmt.Printf("Expires: %s\n", util.FormatExpiryTime(result.ExpiresAt))
+		fmt.Printf(i18n.T("Expires: %s\n"), util.FormatExpiryTime(result.ExpiresAt))
 	}
 	fmt.Println(strings.Repeat("=", 60))
 	fmt.Println()
@@ -210,7 +217,7 @@ func getAsFile(id string, s *spinner.Spinner) (bool, error) {
 	}
 
 	s.Stop()
-	fmt.Println("File fetched successfully")
+	fmt.Println(i18n.T("File fetched successfully"))
 
 	var result struct {
 		Filename    string `json:"filename"`
@@ -227,17 +234,17 @@ func getAsFile(id string, s *spinner.Spinner) (bool, error) {
 	fmt.Println()
 	fmt.Println(strings.Repeat("=", 60))
 	fmt.Printf("ID: %s\n", id)
-	fmt.Println("Type: File (Pro)")
-	fmt.Printf("Filename: %s\n", result.Filename)
-	fmt.Printf("Size: %s\n", util.FormatBytes(result.Size))
-	fmt.Printf("Content-Type: %s\n", result.ContentType)
+	fmt.Println(i18n.T("Type: File (Pro)"))
+	fmt.Printf(i18n.T("Filename: %s\n"), result.Filename)
+	fmt.Printf(i18n.T("Size: %s\n"), util.FormatBytes(result.Size))
+	fmt.Printf(i18n.T("Content-Type: %s\n"), result.ContentType)
 	if result.Description != "" {
-		fmt.Printf("Description: %s\n", result.Description)
+		fmt.Printf(i18n.T("Description: %s\n"), result.Description)
 	}
 	if result.ExpiresAt > 0 {
-		fmt.Printf("Expires: %s\n", util.FormatExpiryTime(result.ExpiresAt))
+		fmt.Printf(i18n.T("Expires: %s\n"), util.FormatExpiryTime(result.ExpiresAt))
 	} else {
-		fmt.Println("Expires: never (permanent)")
+		fmt.Println(i18n.T("Expires: never (permanent)"))
 	}
 	fmt.Println(strings.Repeat("=", 60))
 	fmt.Println()
@@ -249,20 +256,20 @@ func handleFileDownload(downloadURL, filename string) error {
 	// If --copy flag, copy URL to clipboard and return
 	if getCopy {
 		if err := clipboard.WriteAll(downloadURL); err != nil {
-			fmt.Println("Failed to copy URL to clipboard")
-			fmt.Println("Download URL:", downloadURL)
+			fmt.Println(i18n.T("Failed to copy URL to clipboard"))
+			fmt.Println(i18n.T("Download URL:"), downloadURL)
 		} else {
-			fmt.Println("Download URL copied to clipboard")
+			fmt.Println(i18n.T("Download URL copied to clipboard"))
 		}
 		return nil
 	}
 
 	// If --url flag, just show URL
 	if getURL {
-		fmt.Println("Download URL (valid for 1 hour):")
+		fmt.Println(i18n.T("Download URL (valid for 1 hour):"))
 		fmt.Println(downloadURL)
 		if err := clipboard.WriteAll(downloadURL); err == nil {
-			fmt.Println("\n(URL copied to clipboard)")
+			fmt.Println(i18n.T("\n(URL copied to clipboard)"))
 		}
 		return nil
 	}
@@ -274,22 +281,22 @@ func handleFileDownload(downloadURL, filename string) error {
 	}
 
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = fmt.Sprintf(" Downloading %s...", filename)
+	s.Suffix = fmt.Sprintf(i18n.T(" Downloading %s..."), filename)
 	s.Start()
 
 	if err := downloadFile(downloadURL, outputPath); err != nil {
 		s.Stop()
 		fmt.Println()
-		fmt.Println("Download URL (valid for 1 hour):")
+		fmt.Println(i18n.T("Download URL (valid for 1 hour):"))
 		fmt.Println(downloadURL)
 		if err := clipboard.WriteAll(downloadURL); err == nil {
-			fmt.Println("(Download URL copied to clipboard)")
+			fmt.Println(i18n.T("(Download URL copied to clipboard)"))
 		}
-		return fmt.Errorf("download failed: %w", err)
+		return fmt.Errorf(i18n.T("download failed: %w"), err)
 	}
 
 	s.Stop()
-	fmt.Printf("Downloaded: %s\n", outputPath)
+	fmt.Printf(i18n.T("Downloaded: %s\n"), outputPath)
 
 	// Transparently decrypt client-side encrypted files (marked by the .nkenc
 	// suffix and a magic header).
@@ -315,7 +322,7 @@ func decryptDownloadedFile(encPath string) error {
 		return nil
 	}
 
-	fmt.Println("This file is encrypted.")
+	fmt.Println(i18n.T("This file is encrypted."))
 	pass, err := resolvePassphrase(getEncPass, false)
 	if err != nil {
 		return err
@@ -330,7 +337,7 @@ func decryptDownloadedFile(encPath string) error {
 		return err
 	}
 	_ = os.Remove(encPath)
-	fmt.Printf("Decrypted: %s\n", outPath)
+	fmt.Printf(i18n.T("Decrypted: %s\n"), outPath)
 	return nil
 }
 
@@ -344,7 +351,7 @@ func downloadBytes(url string) ([]byte, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("download failed with status %d", resp.StatusCode)
+		return nil, fmt.Errorf(i18n.T("download failed with status %d"), resp.StatusCode)
 	}
 
 	return io.ReadAll(resp.Body)
@@ -358,7 +365,7 @@ func downloadFile(url, outputPath string) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("download failed with status %d", resp.StatusCode)
+		return fmt.Errorf(i18n.T("download failed with status %d"), resp.StatusCode)
 	}
 
 	// Create output file
@@ -377,4 +384,14 @@ func capitalize(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+func typeLabel(itemType string) string {
+	switch itemType {
+	case "text":
+		return i18n.T("Text")
+	case "file":
+		return i18n.T("File")
+	}
+	return capitalize(itemType)
 }

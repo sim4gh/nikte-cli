@@ -171,6 +171,7 @@ nk config get <key>       # Get specific value
 nk config set <key> <val> # Set value
 nk config path            # Show config file path
 nk config reset           # Clear all config
+nk config set lang es     # Use nk in Spanish (or en)
 ```
 
 ### Other
@@ -195,6 +196,12 @@ Configuration is stored in:
 - macOS: `~/Library/Application Support/nikte/config.json`
 - Linux: `~/.config/nikte/config.json`
 - Windows: `%APPDATA%/nikte/config.json`
+
+## Language
+
+nk speaks English and Spanish. On a terminal it uses `nk config set lang es|en`, or else the
+language of the computer (`LC_ALL`, `LC_MESSAGES`, `LANG`). When its output goes to another
+program it is always in English, so scripts keep working. `NK_LANG=es|en` overrides everything.
 
 ## TTL Format
 

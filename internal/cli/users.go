@@ -10,6 +10,7 @@ import (
 
 	"github.com/olekukonko/tablewriter"
 	"github.com/sim4gh/nikte-cli/internal/api"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -26,11 +27,11 @@ type userAccount struct {
 func addUsersCommand() {
 	usersCmd := &cobra.Command{
 		Use:   "users",
-		Short: "List the accounts registered in nikte (owner only)",
+		Short: i18n.T("List the accounts registered in nikte (owner only)"),
 		Args:  cobra.NoArgs,
 		RunE:  runUsers,
 	}
-	usersCmd.Flags().BoolVar(&usersRaw, "raw", false, "Output as JSON (for piping)")
+	usersCmd.Flags().BoolVar(&usersRaw, "raw", false, i18n.T("Output as JSON (for piping)"))
 	rootCmd.AddCommand(usersCmd)
 }
 
@@ -42,9 +43,9 @@ func runUsers(cmd *cobra.Command, args []string) error {
 	switch resp.StatusCode {
 	case 200:
 	case 403:
-		return errors.New("only the owner of nikte can list the accounts")
+		return errors.New(i18n.T("only the owner of nikte can list the accounts"))
 	default:
-		return fmt.Errorf("failed to list users (status %d): %s", resp.StatusCode, resp.GetString("message"))
+		return fmt.Errorf(i18n.T("failed to list users (status %d): %s"), resp.StatusCode, resp.GetString("message"))
 	}
 
 	var result struct {
@@ -67,35 +68,35 @@ func runUsers(cmd *cobra.Command, args []string) error {
 
 func printUsers(w io.Writer, users []userAccount) {
 	if len(users) == 0 {
-		fmt.Fprintln(w, "No users.")
+		fmt.Fprintln(w, i18n.T("No users."))
 		return
 	}
 	table := tablewriter.NewWriter(w)
-	table.SetHeader([]string{"Email", "Status", "Access", "Created"})
+	table.SetHeader([]string{i18n.T("Email"), i18n.T("Status"), i18n.T("Access"), i18n.T("Created")})
 	table.SetAutoWrapText(false)
 	table.SetAlignment(tablewriter.ALIGN_LEFT)
 	for _, u := range users {
-		status := map[string]string{"CONFIRMED": "Confirmed", "UNCONFIRMED": "Not confirmed"}[u.Status]
+		status := map[string]string{"CONFIRMED": i18n.T("Confirmed"), "UNCONFIRMED": i18n.T("Not confirmed")}[u.Status]
 		if status == "" {
 			status = u.Status
 		}
 		if !u.Enabled {
-			status = "Disabled"
+			status = i18n.T("Disabled")
 		}
-		access := "No"
+		access := i18n.T("No")
 		if u.HasAccess && u.Enabled {
-			access = "Yes"
+			access = i18n.T("Yes")
 		}
 		created := "-"
 		if t, err := time.Parse(time.RFC3339, u.CreatedAt); err == nil {
-			created = t.Local().Format("Jan 2, 2006")
+			created = i18n.Date(t.Local())
 		}
 		email := u.Email
 		if email == "" {
-			email = "(no email)"
+			email = i18n.T("(no email)")
 		}
 		table.Append([]string{email, status, access, created})
 	}
 	table.Render()
-	fmt.Fprintf(w, "\nTotal: %d users\n", len(users))
+	fmt.Fprintf(w, i18n.T("\nTotal: %d users\n"), len(users))
 }

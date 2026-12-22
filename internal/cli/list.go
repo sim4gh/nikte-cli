@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"github.com/briandowns/spinner"
 	"github.com/olekukonko/tablewriter"
 	"github.com/sim4gh/nikte-cli/internal/api"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"github.com/sim4gh/nikte-cli/internal/util"
 	"github.com/spf13/cobra"
 )
@@ -43,8 +45,8 @@ type Item struct {
 func addListCommand() {
 	listCmd := &cobra.Command{
 		Use:   "ls",
-		Short: "List all items",
-		Long: `List all items
+		Short: i18n.T("List all items"),
+		Long: i18n.L(`List all items
 
 Examples:
   nk ls                       List all items
@@ -52,26 +54,34 @@ Examples:
     ├ --type text              Show only text items
     ├ --search "important"     Search for "important"
     ├ --limit 5 --sort size    Top 5 by size
-    └ --raw | jq ".[]"         JSON output for scripting`,
+    └ --raw | jq ".[]"         JSON output for scripting`, `Ver todos sus elementos
+
+Ejemplos:
+  nk ls                       Ver todos sus elementos
+    ├ -i, --interactive        Lista navegable (flechas, copiar, borrar)
+    ├ --type text              Ver sólo textos
+    ├ --search "importante"    Buscar "importante"
+    ├ --limit 5 --sort size    Los 5 más pesados
+    └ --raw | jq ".[]"         Salida en JSON para scripts`),
 		Aliases: []string{"list"},
 		RunE:    runList,
 	}
 
-	listCmd.Flags().StringVarP(&listType, "type", "t", "", "Filter by type: text, file, screenshot, pro")
-	listCmd.Flags().StringVarP(&listSearch, "search", "s", "", "Search in content/filename")
-	listCmd.Flags().StringVarP(&listLimit, "limit", "l", "", "Limit number of results")
-	listCmd.Flags().StringVar(&listSort, "sort", "date", "Sort by: size, date, expiry")
-	listCmd.Flags().BoolVar(&listRaw, "raw", false, "Output as JSON (for piping)")
-	listCmd.Flags().BoolVarP(&listInteractive, "interactive", "i", false, "Interactive navigable list")
+	listCmd.Flags().StringVarP(&listType, "type", "t", "", i18n.T("Filter by type: text, file, screenshot, pro"))
+	listCmd.Flags().StringVarP(&listSearch, "search", "s", "", i18n.T("Search in content/filename"))
+	listCmd.Flags().StringVarP(&listLimit, "limit", "l", "", i18n.T("Limit number of results"))
+	listCmd.Flags().StringVar(&listSort, "sort", "date", i18n.T("Sort by: size, date, expiry"))
+	listCmd.Flags().BoolVar(&listRaw, "raw", false, i18n.T("Output as JSON (for piping)"))
+	listCmd.Flags().BoolVarP(&listInteractive, "interactive", "i", false, i18n.T("Interactive navigable list"))
 
-	listCmd.Flags().BoolVarP(&listAll, "all", "a", false, "List every item, not just the most recent")
+	listCmd.Flags().BoolVarP(&listAll, "all", "a", false, i18n.T("List every item, not just the most recent"))
 
 	rootCmd.AddCommand(listCmd)
 }
 
 func runList(cmd *cobra.Command, args []string) error {
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = " Fetching items..."
+	s.Suffix = i18n.T(" Fetching items...")
 	s.Start()
 
 	everything := needsEveryItem()
@@ -104,7 +114,7 @@ func runList(cmd *cobra.Command, args []string) error {
 	if listLimit != "" {
 		limit, err := strconv.Atoi(listLimit)
 		if err != nil || limit <= 0 {
-			return fmt.Errorf("invalid limit: must be a positive number")
+			return errors.New(i18n.T("invalid limit: must be a positive number"))
 		}
 		if limit < len(allItems) {
 			allItems = allItems[:limit]
@@ -133,28 +143,28 @@ func runList(cmd *cobra.Command, args []string) error {
 
 	var parts []string
 	if textCount > 0 {
-		parts = append(parts, fmt.Sprintf("%d text", textCount))
+		parts = append(parts, fmt.Sprintf(i18n.T("%d text"), textCount))
 	}
 	if fileCount > 0 {
-		parts = append(parts, fmt.Sprintf("%d file", fileCount))
+		parts = append(parts, fmt.Sprintf(i18n.T("%d file"), fileCount))
 	}
 	if scCount > 0 {
-		parts = append(parts, fmt.Sprintf("%d screenshot", scCount))
+		parts = append(parts, fmt.Sprintf(i18n.T("%d screenshot"), scCount))
 	}
 	if proCount > 0 {
-		parts = append(parts, fmt.Sprintf("%d pro file", proCount))
+		parts = append(parts, fmt.Sprintf(i18n.T("%d pro file"), proCount))
 	}
 
 	limitInfo := ""
 	if listLimit != "" && totalBeforeLimit > len(allItems) {
-		limitInfo = fmt.Sprintf(" (showing %d of %d)", len(allItems), totalBeforeLimit)
+		limitInfo = fmt.Sprintf(i18n.T(" (showing %d of %d)"), len(allItems), totalBeforeLimit)
 	}
 
-	summary := "none"
+	summary := i18n.T("none")
 	if len(parts) > 0 {
 		summary = strings.Join(parts, ", ")
 	}
-	fmt.Printf("\nTotal: %d items (%s)%s\n", len(allItems), summary, limitInfo)
+	fmt.Printf(i18n.T("\nTotal: %d items (%s)%s\n"), len(allItems), summary, limitInfo)
 
 	// Show active filters
 	var activeFilters []string
@@ -169,14 +179,14 @@ func runList(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(activeFilters) > 0 {
-		fmt.Printf("Filters: %s\n", strings.Join(activeFilters, ", "))
+		fmt.Printf(i18n.T("Filters: %s\n"), strings.Join(activeFilters, ", "))
 	}
 
 	if more {
-		fmt.Println("\nThese are only the most recent items. Use nk ls --all to see everything.")
+		fmt.Println(i18n.T("\nThese are only the most recent items. Use nk ls --all to see everything."))
 	}
 
-	fmt.Println("\nTypes: Text, File, Screenshot, Pro")
+	fmt.Println(i18n.T("\nTypes: Text, File, Screenshot, Pro"))
 
 	return nil
 }
@@ -248,7 +258,7 @@ func fetchPages(get func(string) (*api.Response, error), path string, everything
 			return nil, false, err
 		}
 		if resp.StatusCode != 200 {
-			return nil, false, fmt.Errorf("failed to list %s (status %d): %s", strings.TrimPrefix(path, "/"), resp.StatusCode, resp.GetString("message"))
+			return nil, false, fmt.Errorf(i18n.T("failed to list %s (status %d): %s"), strings.TrimPrefix(path, "/"), resp.StatusCode, resp.GetString("message"))
 		}
 		pageItems, err := parse(resp)
 		if err != nil {
@@ -264,7 +274,7 @@ func fetchPages(get func(string) (*api.Response, error), path string, everything
 			return items, true, nil
 		}
 		if seen[token] {
-			return nil, false, fmt.Errorf("failed to list %s: the server repeated a page", strings.TrimPrefix(path, "/"))
+			return nil, false, fmt.Errorf(i18n.T("failed to list %s: the server repeated a page"), strings.TrimPrefix(path, "/"))
 		}
 		seen[token] = true
 		next = token
@@ -408,7 +418,7 @@ func filterByType(items []Item, typeFilter string) []Item {
 
 	mappedType, ok := typeMap[typeFilter]
 	if !ok {
-		fmt.Fprintf(os.Stderr, "Invalid type: %s. Valid types: text, file, screenshot, pro\n", typeFilter)
+		fmt.Fprintf(os.Stderr, i18n.T("Invalid type: %s. Valid types: text, file, screenshot, pro\n"), typeFilter)
 		return items
 	}
 
@@ -474,12 +484,12 @@ func countByType(items []Item, itemType string) int {
 
 func displayItemsTable(items []Item) {
 	if len(items) == 0 {
-		fmt.Println("No items found.")
+		fmt.Println(i18n.T("No items found."))
 		return
 	}
 
 	table := tablewriter.NewWriter(os.Stdout)
-	table.SetHeader([]string{"ID", "Type", "Content / Filename", "Size", "Date", "Expires"})
+	table.SetHeader([]string{"ID", i18n.T("Type"), i18n.T("Content / Filename"), i18n.T("Size"), i18n.T("Date"), i18n.T("Expires")})
 	table.SetBorder(true)
 	table.SetAutoWrapText(false)
 	table.SetAlignment(tablewriter.ALIGN_LEFT)
@@ -489,13 +499,13 @@ func displayItemsTable(items []Item) {
 
 		switch item.Type {
 		case "text":
-			typeName = "Text"
+			typeName = i18n.T("Text")
 			contentDisplay = util.Truncate(util.ReplaceNewlines(item.Preview), 38)
 		case "file":
-			typeName = "File"
+			typeName = i18n.T("File")
 			contentDisplay = util.Truncate(item.Filename, 38)
 		case "screenshot":
-			typeName = "Screenshot"
+			typeName = i18n.T("Screenshot")
 			contentDisplay = util.Truncate(item.Filename, 38)
 		case "profile":
 			typeName = "Pro"
@@ -515,9 +525,9 @@ func displayItemsTable(items []Item) {
 
 		if item.CreatedAt != "" {
 			if t, err := time.Parse(time.RFC3339, item.CreatedAt); err == nil {
-				dateDisplay = t.Local().Format("Jan 02")
+				dateDisplay = i18n.ShortDate(t.Local())
 			} else if t, err := time.Parse("2006-01-02T15:04:05.000Z", item.CreatedAt); err == nil {
-				dateDisplay = t.Local().Format("Jan 02")
+				dateDisplay = i18n.ShortDate(t.Local())
 			}
 		}
 

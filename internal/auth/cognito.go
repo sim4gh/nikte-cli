@@ -3,6 +3,7 @@ package auth
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/sim4gh/nikte-cli/internal/config"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 )
 
 // Cognito configuration. Values for the CDK-managed user pool (nikte-cdk-dev).
@@ -34,11 +36,14 @@ type TokenErrorResponse struct {
 	ErrorDescription string `json:"error_description"`
 }
 
+// ErrNoRefreshToken means the user has to log in again.
+var ErrNoRefreshToken = errors.New(i18n.T("no refresh token available. Please run \"nk auth login\" again"))
+
 // RefreshTokens exchanges the refresh token for new access/id tokens
 func RefreshTokens() (*TokenResponse, error) {
 	cfg := config.Get()
 	if cfg == nil || cfg.RefreshToken == "" {
-		return nil, errors.New("no refresh token available. Please run \"nk auth login\" again")
+		return nil, ErrNoRefreshToken
 	}
 
 	data := url.Values{}
@@ -68,7 +73,7 @@ func RefreshTokens() (*TokenResponse, error) {
 	if resp.StatusCode != http.StatusOK {
 		var errResp TokenErrorResponse
 		if err := json.Unmarshal(body, &errResp); err != nil {
-			return nil, errors.New("failed to refresh tokens: " + string(body))
+			return nil, fmt.Errorf(i18n.T("failed to refresh tokens: %s"), body)
 		}
 		if errResp.ErrorDescription != "" {
 			return nil, errors.New(errResp.ErrorDescription)
@@ -76,7 +81,7 @@ func RefreshTokens() (*TokenResponse, error) {
 		if errResp.Error != "" {
 			return nil, errors.New(errResp.Error)
 		}
-		return nil, errors.New("failed to refresh tokens")
+		return nil, errors.New(i18n.T("failed to refresh tokens"))
 	}
 
 	var tokenResp TokenResponse
@@ -120,7 +125,7 @@ func CheckAuthEndpoint() error {
 func EnsureValidToken() (string, error) {
 	cfg := config.Get()
 	if cfg == nil || cfg.IDToken == "" {
-		return "", errors.New("not authenticated. Please run \"nk auth login\" first")
+		return "", errors.New(i18n.T("not authenticated. Please run \"nk auth login\" first"))
 	}
 
 	if !IsTokenExpired(cfg.IDToken) {
@@ -130,7 +135,7 @@ func EnsureValidToken() (string, error) {
 	// Token is expired, try to refresh
 	tokens, err := RefreshTokens()
 	if err != nil {
-		return "", errors.New("authentication expired: " + err.Error())
+		return "", fmt.Errorf(i18n.T("authentication expired: %w"), err)
 	}
 
 	return tokens.IDToken, nil

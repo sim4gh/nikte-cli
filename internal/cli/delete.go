@@ -2,13 +2,14 @@ package cli
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/briandowns/spinner"
 	"github.com/sim4gh/nikte-cli/internal/api"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -17,18 +18,22 @@ var deleteForce bool
 func addDeleteCommand() {
 	deleteCmd := &cobra.Command{
 		Use:   "d <id>",
-		Short: "Delete item by ID",
-		Long: `Delete item by ID
+		Short: i18n.T("Delete item by ID"),
+		Long: i18n.L(`Delete item by ID
 
 Examples:
   nk d <id>                   Delete with confirmation
-    └ --force                  Delete without confirmation`,
+    └ --force                  Delete without confirmation`, `Borrar un elemento por su ID
+
+Ejemplos:
+  nk d <id>                   Borrar, con confirmación
+    └ --force                  Borrar sin confirmar`),
 		Aliases: []string{"delete"},
 		Args:    cobra.ExactArgs(1),
 		RunE:    runDelete,
 	}
 
-	deleteCmd.Flags().BoolVarP(&deleteForce, "force", "f", false, "Skip confirmation")
+	deleteCmd.Flags().BoolVarP(&deleteForce, "force", "f", false, i18n.T("Skip confirmation"))
 
 	rootCmd.AddCommand(deleteCmd)
 }
@@ -38,7 +43,7 @@ func runDelete(cmd *cobra.Command, args []string) error {
 
 	// Skip confirmation if --force flag is provided
 	if !deleteForce {
-		fmt.Printf("Are you sure you want to delete item %q? [y/N]: ", id)
+		fmt.Printf(i18n.T("Are you sure you want to delete item %q? [y/N]: "), id)
 
 		reader := bufio.NewReader(os.Stdin)
 		response, err := reader.ReadString('\n')
@@ -46,15 +51,14 @@ func runDelete(cmd *cobra.Command, args []string) error {
 			return err
 		}
 
-		response = strings.TrimSpace(strings.ToLower(response))
-		if response != "y" && response != "yes" {
-			fmt.Println("Deletion cancelled")
+		if !isYes(response) {
+			fmt.Println(i18n.T("Deletion cancelled"))
 			return nil
 		}
 	}
 
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = " Deleting item..."
+	s.Suffix = i18n.T(" Deleting item...")
 	s.Start()
 
 	result := tryDelete(id)
@@ -62,19 +66,19 @@ func runDelete(cmd *cobra.Command, args []string) error {
 	s.Stop()
 
 	if result.success {
-		fmt.Println("Item deleted successfully")
-		fmt.Printf("\nItem %q has been deleted.\n", id)
+		fmt.Println(i18n.T("Item deleted successfully"))
+		fmt.Printf(i18n.T("\nItem %q has been deleted.\n"), id)
 		return nil
 	}
 
 	// Handle errors
 	switch result.error {
 	case "not_found":
-		return fmt.Errorf("no item found with ID %q. The item may have already expired or been deleted", id)
+		return fmt.Errorf(i18n.T("no item found with ID %q. The item may have already expired or been deleted"), id)
 	case "pro_required":
-		return fmt.Errorf("deleting Pro files requires a Pro subscription")
+		return errors.New(i18n.T("deleting Pro files requires a Pro subscription"))
 	default:
-		return fmt.Errorf("failed to delete item: %s", result.error)
+		return fmt.Errorf(i18n.T("failed to delete item: %s"), result.error)
 	}
 }
 

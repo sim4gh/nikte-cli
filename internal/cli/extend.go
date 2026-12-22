@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/briandowns/spinner"
 	"github.com/sim4gh/nikte-cli/internal/api"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"github.com/sim4gh/nikte-cli/internal/util"
 	"github.com/spf13/cobra"
 )
@@ -18,20 +20,26 @@ var (
 func addExtendCommand() {
 	extendCmd := &cobra.Command{
 		Use:   "extend <id>",
-		Short: "Extend TTL or make item permanent",
-		Long: `Extend TTL or make item permanent
+		Short: i18n.T("Extend TTL or make item permanent"),
+		Long: i18n.L(`Extend TTL or make item permanent
 
 Examples:
   nk extend <id>              Extend item TTL
     ├ --ttl 7d                 Extend to 7 days from now
     ├ --ttl 24h                Extend to 24 hours from now
-    └ --permanent              Make permanent (no expiration)`,
+    └ --permanent              Make permanent (no expiration)`, `Alargar la duración de un elemento o guardarlo para siempre
+
+Ejemplos:
+  nk extend <id>              Alargar la duración
+    ├ --ttl 7d                 Que venza en 7 días a partir de ahora
+    ├ --ttl 24h                Que venza en 24 horas a partir de ahora
+    └ --permanent              Guardar para siempre (sin vencimiento)`),
 		Args: cobra.ExactArgs(1),
 		RunE: runExtend,
 	}
 
-	extendCmd.Flags().StringVar(&extendTTL, "ttl", "", "New TTL from now (e.g., 1h, 7d, 30d)")
-	extendCmd.Flags().BoolVar(&extendPermanent, "permanent", false, "Remove TTL (make permanent)")
+	extendCmd.Flags().StringVar(&extendTTL, "ttl", "", i18n.T("New TTL from now (e.g., 1h, 7d, 30d)"))
+	extendCmd.Flags().BoolVar(&extendPermanent, "permanent", false, i18n.T("Remove TTL (make permanent)"))
 
 	rootCmd.AddCommand(extendCmd)
 }
@@ -41,20 +49,20 @@ func runExtend(cmd *cobra.Command, args []string) error {
 
 	// Validate options
 	if extendTTL == "" && !extendPermanent {
-		return fmt.Errorf(`please specify either --ttl <duration> or --permanent
+		return fmt.Errorf(i18n.T(`please specify either --ttl <duration> or --permanent
 
 Examples:
   nk extend %s --ttl 7d      # Extend to 7 days from now
   nk extend %s --ttl 24h     # Extend to 24 hours from now
-  nk extend %s --permanent   # Make permanent (no expiration)`, id, id, id)
+  nk extend %s --permanent   # Make permanent (no expiration)`), id, id, id)
 	}
 
 	if extendTTL != "" && extendPermanent {
-		return fmt.Errorf("cannot use both --ttl and --permanent together")
+		return errors.New(i18n.T("cannot use both --ttl and --permanent together"))
 	}
 
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = " Extending TTL..."
+	s.Suffix = i18n.T(" Extending TTL...")
 	s.Start()
 
 	// Build request body
@@ -81,11 +89,11 @@ Examples:
 		resp.Unmarshal(&result)
 
 		if extendPermanent {
-			fmt.Println("Item is now permanent")
-			fmt.Printf("\nItem %q will no longer expire.\n", id)
+			fmt.Println(i18n.T("Item is now permanent"))
+			fmt.Printf(i18n.T("\nItem %q will no longer expire.\n"), id)
 		} else {
-			fmt.Println("TTL extended successfully")
-			fmt.Printf("\nItem %q now expires %s\n", id, util.FormatExpiryTime(result.ExpiresAt))
+			fmt.Println(i18n.T("TTL extended successfully"))
+			fmt.Printf(i18n.T("\nItem %q now expires %s\n"), id, util.FormatExpiryTime(result.ExpiresAt))
 		}
 		return nil
 	}
@@ -93,12 +101,12 @@ Examples:
 	// Handle errors
 	switch resp.StatusCode {
 	case 404:
-		return fmt.Errorf("no item found with ID %q. The item may have already expired or been deleted", id)
+		return fmt.Errorf(i18n.T("no item found with ID %q. The item may have already expired or been deleted"), id)
 	case 403:
-		return fmt.Errorf("extending files requires a Pro subscription")
+		return errors.New(i18n.T("extending files requires a Pro subscription"))
 	case 400:
-		return fmt.Errorf("invalid TTL format: %s", resp.GetString("message"))
+		return fmt.Errorf(i18n.T("invalid TTL format: %s"), resp.GetString("message"))
 	default:
-		return fmt.Errorf("failed to extend TTL: %s", resp.GetString("message"))
+		return fmt.Errorf(i18n.T("failed to extend TTL: %s"), resp.GetString("message"))
 	}
 }

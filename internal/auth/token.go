@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 )
 
 // JWTPayload represents the decoded JWT payload
@@ -22,7 +24,7 @@ type JWTPayload struct {
 func DecodeJWT(token string) (*JWTPayload, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
-		return nil, errors.New("invalid JWT format")
+		return nil, errors.New(i18n.T("invalid JWT format"))
 	}
 
 	// Decode the payload (middle part)

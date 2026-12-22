@@ -3,11 +3,14 @@ package auth
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 )
 
 // BaseURL is the API base URL
@@ -58,7 +61,7 @@ func InitiateDeviceAuth() (*DeviceAuthResponse, error) {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, errors.New("failed to initiate device authorization: " + string(body))
+		return nil, fmt.Errorf(i18n.T("failed to initiate device authorization: %s"), body)
 	}
 
 	var authResp DeviceAuthResponse
@@ -91,7 +94,7 @@ func PollForToken(deviceCode string, interval, expiresIn int) (*DeviceTokenRespo
 
 	for {
 		if time.Now().After(deadline) {
-			return nil, errors.New("login timed out: the code expired before you completed sign-in. Run \"nk auth login\" again")
+			return nil, errors.New(i18n.T("login timed out: the code expired before you completed sign-in. Run \"nk auth login\" again"))
 		}
 
 		time.Sleep(pollInterval)
@@ -142,8 +145,8 @@ func PollForToken(deviceCode string, interval, expiresIn int) (*DeviceTokenRespo
 			errMsg = tokenResp.ErrorCode
 		}
 		if errMsg == "" {
-			errMsg = "unknown error"
+			errMsg = i18n.T("unknown error")
 		}
-		return nil, errors.New("login failed: " + errMsg)
+		return nil, fmt.Errorf(i18n.T("login failed: %s"), errMsg)
 	}
 }

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/briandowns/spinner"
 	"github.com/sim4gh/nikte-cli/internal/api"
+	"github.com/sim4gh/nikte-cli/internal/i18n"
 	"github.com/sim4gh/nikte-cli/internal/util"
 	"github.com/spf13/cobra"
 )
@@ -24,8 +26,8 @@ var (
 func addTrustYouCommand() {
 	trustYouCmd := &cobra.Command{
 		Use:   "trustyou",
-		Short: "Create a link people use to upload files to you from the browser",
-		Long: `Create a request-link that anyone can open in their browser to upload files to you.
+		Short: i18n.T("Create a link people use to upload files to you from the browser"),
+		Long: i18n.L(`Create a request-link that anyone can open in their browser to upload files to you.
 No CLI needed on the recipient's side — they just visit the URL.
 
 Examples:
@@ -34,16 +36,25 @@ Examples:
     ├ --ttl 7d                          Link valid for 7 days
     ├ --max-size 200MB                  Limit file size to 200MB
     ├ --password secret                 Require a password to upload
-    └ --max 10 --ttl 7d --max-size 1GB  10 uploads, 7-day link, 1GB per file`,
+    └ --max 10 --ttl 7d --max-size 1GB  10 uploads, 7-day link, 1GB per file`, `Crear un enlace para que cualquier persona le suba archivos desde su navegador.
+Quien lo recibe no necesita instalar nada: sólo abre el enlace.
+
+Ejemplos:
+  nk trustyou                          Crear enlace (1 archivo, 24 h, máximo 5 GB)
+    ├ --max 5                           Permitir hasta 5 archivos
+    ├ --ttl 7d                          Enlace válido por 7 días
+    ├ --max-size 200MB                  Limitar cada archivo a 200 MB
+    ├ --password secreto                Pedir contraseña para subir
+    └ --max 10 --ttl 7d --max-size 1GB  10 archivos, 7 días, 1 GB por archivo`),
 		RunE: runTrustYou,
 	}
 
-	trustYouCmd.Flags().StringVar(&trustTTL, "ttl", "24h", "Link expiration (e.g., 1h, 7d; max 30d)")
-	trustYouCmd.Flags().IntVar(&trustMax, "max", 1, "Maximum number of uploads allowed")
-	trustYouCmd.Flags().StringVar(&trustMaxSize, "max-size", "5GB", "Maximum file size per upload (e.g., 10MB, 1GB, 5GB)")
-	trustYouCmd.Flags().StringVar(&trustPassword, "password", "", "Optional password required to upload")
-	trustYouCmd.Flags().StringVar(&trustTitle, "title", "File upload", "Title shown on the upload page")
-	trustYouCmd.Flags().StringVar(&trustFrom, "from", "", "Your name/label shown to the uploader (defaults to your account email)")
+	trustYouCmd.Flags().StringVar(&trustTTL, "ttl", "24h", i18n.T("Link expiration (e.g., 1h, 7d; max 30d)"))
+	trustYouCmd.Flags().IntVar(&trustMax, "max", 1, i18n.T("Maximum number of uploads allowed"))
+	trustYouCmd.Flags().StringVar(&trustMaxSize, "max-size", "5GB", i18n.T("Maximum file size per upload (e.g., 10MB, 1GB, 5GB)"))
+	trustYouCmd.Flags().StringVar(&trustPassword, "password", "", i18n.T("Optional password required to upload"))
+	trustYouCmd.Flags().StringVar(&trustTitle, "title", "File upload", i18n.T("Title shown on the upload page"))
+	trustYouCmd.Flags().StringVar(&trustFrom, "from", "", i18n.T("Your name/label shown to the uploader (defaults to your account email)"))
 
 	rootCmd.AddCommand(trustYouCmd)
 }
@@ -52,14 +63,14 @@ func runTrustYou(cmd *cobra.Command, args []string) error {
 	// Parse max file size
 	maxFileSize, err := parseSize(trustMaxSize)
 	if err != nil {
-		return fmt.Errorf("invalid --max-size value %q: %w", trustMaxSize, err)
+		return fmt.Errorf(i18n.T("invalid --max-size value %q: %w"), trustMaxSize, err)
 	}
 
 	// Parse TTL to seconds, then convert to hours (backend expects expiresInHours).
 	// The backend caps at 720h (30 days); we enforce the same ceiling.
 	ttlSeconds, err := util.ParseTTL(trustTTL)
 	if err != nil {
-		return fmt.Errorf("invalid --ttl value %q: %w", trustTTL, err)
+		return fmt.Errorf(i18n.T("invalid --ttl value %q: %w"), trustTTL, err)
 	}
 	expiresInHours := ttlSeconds / 3600
 	if expiresInHours < 1 {
@@ -70,7 +81,7 @@ func runTrustYou(cmd *cobra.Command, args []string) error {
 	}
 
 	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
-	s.Suffix = " Creating upload link..."
+	s.Suffix = i18n.T(" Creating upload link...")
 	s.Start()
 
 	body := map[string]interface{}{
@@ -99,24 +110,24 @@ func runTrustYou(cmd *cobra.Command, args []string) error {
 			msg = resp.GetString("error")
 		}
 		if msg == "" {
-			msg = fmt.Sprintf("unexpected status %d", resp.StatusCode)
+			msg = fmt.Sprintf(i18n.T("unexpected status %d"), resp.StatusCode)
 		}
-		return fmt.Errorf("failed to create upload link: %s", msg)
+		return fmt.Errorf(i18n.T("failed to create upload link: %s"), msg)
 	}
 
 	uploadURL := resp.GetString("url")
 
-	fmt.Println("Upload link created!")
+	fmt.Println(i18n.T("Upload link created!"))
 	fmt.Println()
-	fmt.Printf("Upload link:  %s\n", uploadURL)
-	fmt.Printf("Max uploads:  %d\n", trustMax)
-	fmt.Printf("Max file size: %s\n", util.FormatBytes(maxFileSize))
-	fmt.Printf("Expires:      in %dh\n", expiresInHours)
+	fmt.Printf(i18n.T("Upload link:  %s\n"), uploadURL)
+	fmt.Printf(i18n.T("Max uploads:  %d\n"), trustMax)
+	fmt.Printf(i18n.T("Max file size: %s\n"), util.FormatBytes(maxFileSize))
+	fmt.Printf(i18n.T("Expires:      in %dh\n"), expiresInHours)
 	if trustPassword != "" {
-		fmt.Println("Password:     set")
+		fmt.Println(i18n.T("Password:     set"))
 	}
 
-	copyToClipboard(uploadURL, "Upload link")
+	copyToClipboard(uploadURL, i18n.T("Upload link"))
 
 	return nil
 }
@@ -125,7 +136,7 @@ func runTrustYou(cmd *cobra.Command, args []string) error {
 func parseSize(s string) (int64, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
-		return 0, fmt.Errorf("empty size string")
+		return 0, errors.New(i18n.T("empty size string"))
 	}
 
 	upper := strings.ToUpper(s)
@@ -147,14 +158,14 @@ func parseSize(s string) (int64, error) {
 			numStr := strings.TrimSpace(s[:len(s)-len(sfx.label)])
 			num, err := strconv.ParseFloat(numStr, 64)
 			if err != nil {
-				return 0, fmt.Errorf("invalid number %q in size %q", numStr, s)
+				return 0, fmt.Errorf(i18n.T("invalid number %q in size %q"), numStr, s)
 			}
 			if num <= 0 {
-				return 0, fmt.Errorf("size must be greater than 0")
+				return 0, errors.New(i18n.T("size must be greater than 0"))
 			}
 			return int64(num * float64(sfx.multiplier)), nil
 		}
 	}
 
-	return 0, fmt.Errorf("invalid size format %q, use KB, MB, or GB (e.g., 10MB, 1GB)", s)
+	return 0, fmt.Errorf(i18n.T("invalid size format %q, use KB, MB, or GB (e.g., 10MB, 1GB)"), s)
 }
