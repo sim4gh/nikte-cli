@@ -217,7 +217,7 @@ func formatTUIRow(item Item) string {
 		expiry = util.FormatExpiry(item.ExpiresAt)
 	}
 
-	return fmt.Sprintf("%-5s %-10s %-42s %-9s %s", item.ID, typeName, content, size, expiry)
+	return fmt.Sprintf("%-10s %-10s %-42s %-9s %s", item.ID, typeName, content, size, expiry)
 }
 
 func tuiTypeLabel(t string) string {
