@@ -28,7 +28,7 @@ func TestPrintShareActivity(t *testing.T) {
 	// Same shape as GET /shares/{id}/activity, nulls included.
 	err := json.Unmarshal([]byte(`{"shareId":"ab","summary":{"opens":2,"unlocks":1,"wrongPasswords":3,"plays":1,"finished":0,"downloads":1,"viewedNotDownloaded":1},
 	 "visits":[
-	  {"openedAt":"2026-12-27T18:00:00.000Z","unlockedAt":null,"wrongPasswords":0,"playedAt":"2026-12-27T18:00:05.000Z","pct":60,"downloadedAt":null,"device":"phone","lastAt":"2026-12-27T18:01:00.000Z"},
+	  {"openedAt":"2026-12-27T18:00:00.000Z","unlockedAt":null,"wrongPasswords":0,"playedAt":"2026-12-27T18:00:05.000Z","pct":60,"downloadedAt":null,"device":"mobile","lastAt":"2026-12-27T18:01:00.000Z"},
 	  {"openedAt":null,"unlockedAt":null,"wrongPasswords":3,"playedAt":null,"pct":null,"downloadedAt":null,"device":null,"lastAt":"2026-12-26T18:00:00.000Z"}],
 	 "truncated":true}`), &a)
 	if err != nil {

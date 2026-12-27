@@ -43,7 +43,7 @@ Examples:
     ├ --password x             Password-protected share
     ├ --expires 7d             Share expires in 7 days
     └ --title "My Doc"         Share with title and description
-  nk sh log <id>              See who opened, viewed or downloaded it
+  nk sh log <id>              See if it was opened, viewed or downloaded
 
 All shares use nikte.co/{id}`, `Compartir un elemento con un enlace (sólo Pro)
 
@@ -78,7 +78,7 @@ Todos los enlaces usan nikte.co/{id}`),
 	}
 	shareCmd.AddCommand(shareListCmd)
 
-	// nk sh log <id> — who opened, viewed or downloaded it
+	// nk sh log <id> — whether it was opened, viewed or downloaded
 	shareCmd.AddCommand(newShareLogCommand())
 
 	rootCmd.AddCommand(shareCmd)

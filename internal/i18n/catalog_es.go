@@ -320,7 +320,6 @@ var spanish = map[string]string{
 	"Downloaded":                                              "Lo bajó",
 	"Wrong passwords":                                         "Contraseñas equivocadas",
 	"Phone":                                                   "Celular",
-	"Tablet":                                                  "Tableta",
 	"Computer":                                                "Computadora",
 	"This share reached its limit of recorded visits. Newer ones are not listed.": "Este enlace llegó al límite de visitas que se registran. Las más nuevas no aparecen.",
 	"No shares.":                             "No tiene enlaces.",

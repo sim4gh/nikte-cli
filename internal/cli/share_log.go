@@ -143,7 +143,7 @@ func visitRow(v shareVisit) []string {
 	if v.DownloadedAt != "" {
 		downloaded = i18n.T("Yes")
 	}
-	device := map[string]string{"phone": i18n.T("Phone"), "tablet": i18n.T("Tablet"), "desktop": i18n.T("Computer")}[v.Device]
+	device := map[string]string{"mobile": i18n.T("Phone"), "desktop": i18n.T("Computer")}[v.Device]
 	if device == "" {
 		device = "-"
 	}
