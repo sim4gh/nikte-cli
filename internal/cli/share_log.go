@@ -19,6 +19,9 @@ import (
 // shareOwnerPage is where the link's owner sees its history and edits it.
 const shareOwnerPage = "https://nikte.co/s/"
 
+// recentVisits is the most visits the server returns.
+const recentVisits = 100
+
 type shareVisit struct {
 	OpenedAt       string   `json:"openedAt"`
 	UnlockedAt     string   `json:"unlockedAt"`
@@ -102,7 +105,7 @@ func printShareActivity(w io.Writer, a shareActivity) {
 
 	fmt.Fprintf(w, i18n.T("Opened: %d\n"), a.Summary.Opens)
 	fmt.Fprintf(w, i18n.T("Viewed: %d\n"), a.Summary.Plays)
-	fmt.Fprintf(w, i18n.T("Watched to the end: %d\n"), a.Summary.Finished)
+	fmt.Fprintf(w, i18n.T("Watched to the end (90%% or more): %d\n"), a.Summary.Finished)
 	fmt.Fprintf(w, i18n.T("Downloaded: %d\n"), a.Summary.Downloads)
 	fmt.Fprintf(w, i18n.T("Viewed, not downloaded: %d\n"), a.Summary.ViewedNotDownloaded)
 	fmt.Fprintf(w, i18n.T("Wrong passwords: %d\n"), a.Summary.WrongPasswords)
@@ -117,6 +120,9 @@ func printShareActivity(w io.Writer, a shareActivity) {
 			table.Append(visitRow(v))
 		}
 		table.Render()
+		if len(a.Visits) >= recentVisits {
+			fmt.Fprintf(w, i18n.T("Only the latest %d visits are listed; the totals count them all.\n"), recentVisits)
+		}
 	}
 	if a.Truncated {
 		fmt.Fprintln(w, i18n.T("This share reached its limit of recorded visits. Newer ones are not listed."))
@@ -136,7 +142,7 @@ func visitRow(v shareVisit) []string {
 	if v.PlayedAt != "" {
 		viewed = i18n.T("Yes")
 		if v.Pct != nil {
-			viewed = fmt.Sprintf("%.0f%%", *v.Pct)
+			viewed = fmt.Sprintf("%d%%", int(*v.Pct)) // never rounds up to "finished"
 		}
 	}
 	downloaded := i18n.T("No")
