@@ -21,7 +21,7 @@ func addUpdateCommand() {
 		Short: i18n.T("Replace an item's content, keeping its ID and share URL"),
 		Long: i18n.L(`Replace an item's content, keeping its ID and share URL
 
-The item keeps its ID — and its share link (share.nikte.co/<id>) if one
+The item keeps its ID — and its share link (nikte.co/<id>) if one
 exists — but serves the new file's content.
 
 Examples:
@@ -29,7 +29,7 @@ Examples:
   nk update <id> photo.jpg    Same, long form`, `Reemplazar el contenido de un elemento sin cambiar su ID ni su enlace
 
 El elemento conserva su ID y, si ya lo compartió, su enlace
-(share.nikte.co/<id>), pero ahora entrega el archivo nuevo.
+(nikte.co/<id>), pero ahora entrega el archivo nuevo.
 
 Ejemplos:
   nk u <id> version-nueva.pdf  Reemplazar el contenido con otro archivo

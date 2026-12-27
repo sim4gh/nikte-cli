@@ -25,7 +25,7 @@ func addLinkCommands() {
 	linkCmd := &cobra.Command{
 		Use:   "link <url>",
 		Short: "Shorten a URL",
-		Long: `Shorten a long URL into a share.nikte.co short link.
+		Long: `Shorten a long URL into a nikte.co short link.
 
 The short URL is printed and copied to your clipboard. Links expire after
 48 hours by default; use --ttl to change it or --permanent to keep it forever.
