@@ -43,16 +43,18 @@ Examples:
     ├ --password x             Password-protected share
     ├ --expires 7d             Share expires in 7 days
     └ --title "My Doc"         Share with title and description
+  nk sh log <id>              See if it was opened, viewed or downloaded
 
-All shares use share.nikte.co/{id}`, `Compartir un elemento con un enlace (sólo Pro)
+All shares use nikte.co/{id}`, `Compartir un elemento con un enlace (sólo Pro)
 
 Ejemplos:
   nk sh <id>                  Crear un enlace público
     ├ --password x             Enlace con contraseña
     ├ --expires 7d             El enlace vence en 7 días
     └ --title "Mi documento"   Enlace con título y descripción
+  nk sh log <id>              Ver si lo abrieron, lo vieron o lo bajaron
 
-Todos los enlaces usan share.nikte.co/{id}`),
+Todos los enlaces usan nikte.co/{id}`),
 		Aliases: []string{"share"},
 		Args:    cobra.ExactArgs(1),
 		RunE:    runShare,
@@ -75,6 +77,9 @@ Todos los enlaces usan share.nikte.co/{id}`),
 		RunE:    runShareList,
 	}
 	shareCmd.AddCommand(shareListCmd)
+
+	// nk sh log <id> — whether it was opened, viewed or downloaded
+	shareCmd.AddCommand(newShareLogCommand())
 
 	rootCmd.AddCommand(shareCmd)
 }

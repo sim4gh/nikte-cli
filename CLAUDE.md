@@ -183,7 +183,7 @@ oio
 │   ├── nk wa ls [--all]  # Unread (or all) conversations
 │   ├── nk wa status      # Link status
 │   └── nk wa unlink      # Clear session
-├── link <url>             # URL shortener → share.nikte.co/<code>
+├── link <url>             # URL shortener → nikte.co/<code>
 │   ├── nk link <url>     # Shorten (--ttl 7d, --permanent; copies to clipboard)
 │   ├── nk link ls        # List your short links
 │   └── nk link d <code>  # Delete a short link
@@ -234,11 +234,11 @@ Extra words after a file/`sc` become the caption.
 `internal/cli/link.go` talks to the backend's `/links` endpoints:
 - `nk link <url>` → `POST /links` (default 48h TTL; `--ttl`/`--permanent`).
   `https://` is prepended when the scheme is missing. Prints and clipboard-copies
-  the `share.nikte.co/<code>` short URL.
+  the `nikte.co/<code>` short URL.
 - `nk link ls` → `GET /links` (tablewriter of the user's links).
 - `nk link d <code>` → `DELETE /links/{code}` (confirm unless `--force`).
 
-The public redirect (`share.nikte.co/<code>` → 302) is served by the
+The public redirect (`nikte.co/<code>` → 302) is served by the
 backend's `access-share-handler`, not the CLI.
 
 ### Client-side encryption (`--encrypt`/`-e`)

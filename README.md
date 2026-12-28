@@ -146,6 +146,7 @@ nk sh <id> --expires 7d   # Custom expiration
 nk sh <id> --qr           # Print a scannable QR of the share URL
 nk sh <id> --max-views 1  # Burn-after-read: link dies after 1 view
 nk sh ls                  # List your shares with view counts (analytics)
+nk sh log <id>            # See if it was opened, viewed, downloaded, or got wrong passwords
 nk p <id>                 # Quick public share
 ```
 
@@ -159,7 +160,7 @@ destroyed on burn; for a file the link dies and the bytes expire on their TTL.
 nk wa link                       # Link WhatsApp (scan QR)
 nk wa send <number> "Hi"         # Send a message (also files, sc, clipboard)
 nk wa send <number> --item <id>  # Forward an existing nikte item
-nk link <url>                    # Shorten a URL → share.nikte.co/<code>
+nk link <url>                    # Shorten a URL → nikte.co/<code>
 nk trustyou --max 5              # Web link for others to upload files to you
 ```
 
